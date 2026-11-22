@@ -10,6 +10,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const SchedulePage = lazy(() => import('./pages/SchedulePage'))
 const HomeworkPage = lazy(() => import('./pages/HomeworkPage'))
+const HwComparePage = lazy(() => import('./pages/HwComparePage'))
 const MaterialsPage = lazy(() => import('./pages/MaterialsPage'))
 const GradesPage = lazy(() => import('./pages/GradesPage'))
 const AttendancePage = lazy(() => import('./pages/AttendancePage'))
@@ -50,6 +51,7 @@ export default function App() {
           <Route path="/" element={<DashboardPage />} />
           <Route path="/schedule" element={<SchedulePage />} />
           <Route path="/homework" element={<HomeworkPage />} />
+          <Route path="/homework/compare" element={<HwComparePage />} />
           <Route path="/materials" element={<MaterialsPage />} />
           <Route path="/grades" element={<GradesPage />} />
           <Route path="/attendance" element={<AttendancePage />} />

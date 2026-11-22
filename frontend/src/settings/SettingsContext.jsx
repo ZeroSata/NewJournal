@@ -7,6 +7,8 @@ const DEFAULTS = {
   autoRateMode: 'off', // 'off' | 'auto' | 'confirm'
   autoRateMark: 5,     // какая оценка ставится (только 4–5 для авто)
   deadlineNotify: false, // Web Notifications о дедлайнах
+  takeHwEnabled: false, // обмен ДЗ с другом: по умолчанию выключен, кнопки скрыты
+  takeHwMode: 'modal', // 'modal' | 'compare' — как открывать обмен ДЗ с другом
   hiddenNav: [],       // id пунктов сайдбара, скрытых пользователем
 }
 
@@ -68,6 +70,8 @@ export function SettingsProvider({ children }) {
       setAutoRateMode: (autoRateMode) => update({ autoRateMode }),
       setAutoRateMark: (autoRateMark) => update({ autoRateMark }),
       setDeadlineNotify: (deadlineNotify) => update({ deadlineNotify }),
+      setTakeHwEnabled: (takeHwEnabled) => update({ takeHwEnabled }),
+      setTakeHwMode: (takeHwMode) => update({ takeHwMode }),
       // Показать/скрыть пункт меню сайдбара
       toggleNav: (id) =>
         setSettings((s) => {

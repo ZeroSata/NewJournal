@@ -1,17 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ClipboardList, FlaskConical, FileDown, ExternalLink, ChevronDown, ChevronUp, SearchX,
   UploadCloud, Trash2, FileUp, Clock, Star, X, CloudUpload, RefreshCw, Gem,
   CalendarDays, CheckCircle2, FileText, MessageSquare, UserRound, TriangleAlert,
+  Paperclip, Users, ArrowLeftRight,
 } from 'lucide-react'
 import {
   apiHomeworkList, apiSubmitHomework, apiDeleteHomework, apiGroupHistory,
   apiHomeworkEvalTags, apiSaveHomeworkEvaluation,
 } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
+import { useSettings } from '../settings/SettingsContext'
 import { useI18n } from '../i18n/I18nContext'
 import { qk } from '../api/queryKeys'
+import TakeHwModal from '../components/TakeHw'
+import { getGuest, findGuestHw, getCachedGuestHw } from '../api/sessionApi'
 import { Card, Spinner, ErrorBox, Empty, SearchInput, Chip, Tag, MarkPill } from '../components/ui'
 import { hwBucket, HW_BUCKETS, HW_STATUS_PARAM, normalize, daysUntil } from '../utils/format'
 
@@ -68,6 +73,8 @@ const BUCKET_META = {
 export default function HomeworkPage() {
   const { t, fmtShort } = useI18n()
   const { user } = useAuth()
+  const { settings } = useSettings()
+  const navigate = useNavigate()
   const groupId = user?.current_group_id
 
   const [search, setSearch] = useState('')
@@ -269,6 +276,20 @@ export default function HomeworkPage() {
         {statusFilter === 'all' ? ` · ${t('hwSectionsHint')}` : ''}
       </p>
 
+      {/* Прямой вход в режим сравнения — только когда обмен ДЗ включён в настройках */}
+      {settings.takeHwEnabled && (
+        <div className="mb-4">
+          <button
+            className="btn btn--ghost !py-2 !px-3 text-xs"
+            onClick={() => navigate('/homework/compare')}
+            title={t('cmpTitle')}
+          >
+            <ArrowLeftRight size={14} />
+            {t('cmpTitle')}
+          </button>
+        </div>
+      )}
+
       {/* Панель фильтров */}
       <div className="card mb-4">
         <div className="flex flex-col gap-3">
@@ -310,7 +331,7 @@ export default function HomeworkPage() {
               </label>
               <select
                 id="hw-subject-select"
-                className="field !w-auto !py-1.5 text-sm"
+                className="field !w-auto !max-w-full !py-1.5 text-sm"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
               >
@@ -448,13 +469,48 @@ function CollapseNote({ label, text, t, tone, icon }) {
  */
 function HwCard({ it, t, fmtShort }) {
   const queryClient = useQueryClient()
+  const { settings } = useSettings()
+  const navigate = useNavigate()
   const [submitOpen, setSubmitOpen] = useState(false)
+  const [takeOpen, setTakeOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [dlBusy, setDlBusy] = useState(false) // идёт быстрое скачивание файла друга
 
   const isLab = it.workType === 1
   const hs = it.homework_stud
   const mark = hs?.mark
+
+  // Куда ведёт «Взять у друга»: режим из настроек — окно здесь или страница сравнения
+  const openTake = () =>
+    settings.takeHwMode === 'compare'
+      ? navigate(`/homework/compare?id=${it.id}`)
+      : setTakeOpen(true)
+
+  // Быстрое скачивание файла друга одним нажатием: сначала кеш списков,
+  // собранный в этой вкладке (страницей сравнения), затем точечный поиск.
+  // Нет сеанса или файла — открываем обычное окно: там вход и полная картина.
+  const quickDownload = async () => {
+    if (dlBusy) return
+    if (!getGuest()) { openTake(); return }
+    setDlBusy(true)
+    try {
+      const cached = getCachedGuestHw()
+      const item = cached?.find((x) => x?.id === it.id) || (await findGuestHw(it.id, it.workType))
+      const fp = item?.homework_stud?.file_path
+      if (!fp) { openTake(); return }
+      // сервер отдаёт файл с Content-Disposition — качаем скрытым iframe
+      const f = document.createElement('iframe')
+      f.style.display = 'none'
+      f.src = fp
+      document.body.appendChild(f)
+      setTimeout(() => f.remove(), 20000)
+    } catch {
+      openTake() // окно само повторит поиск и покажет, что у друга
+    } finally {
+      setDlBusy(false)
+    }
+  }
 
   // Сколько дней прошло с дедлайна (0 — не просрочено)
   const left = daysUntil(it.overdue_time)
@@ -688,31 +744,59 @@ function HwCard({ it, t, fmtShort }) {
           </div>
         )}
 
-        {(canSubmit || canRetake || canDelete) && (
-          <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">
-            {canSubmit && (
-              <button className="btn btn--primary !py-2 !px-3 text-xs" onClick={() => setSubmitOpen(true)} title={t('hwSubmit')}>
-                <UploadCloud size={14} />
-                {t('hwSubmit')}
-              </button>
-            )}
-            {/* «Запрос на пересдачу» (оригинальная кнопка request_resit):
-                открывает то же окно сдачи, сервер списывает −2 топгема */}
-            {canRetake && (
-              <button className="btn btn--primary !py-2 !px-3 text-xs" onClick={() => setSubmitOpen(true)} title={t('hwRetake')}>
-                <RefreshCw size={14} />
-                {t('hwRetake')}
-                <span className="hw-retake-price">−2 <Gem size={11} /></span>
-              </button>
-            )}
-            {canDelete && (
-              <button className="btn btn--ghost !py-2 !px-3 text-xs" onClick={() => setConfirmDelete(true)} title={t('hwDelete')}>
-                <Trash2 size={14} />
-                {t('hwDelete')}
-              </button>
-            )}
-          </div>
-        )}
+        {/* «Взять у друга» + быстрое скачивание файла друга. Кнопки скрыты,
+            пока обмен ДЗ не включён в настройках (по умолчанию выключен). */}
+        {(() => {
+          const takeBtn = settings.takeHwEnabled && (
+            <button className="btn btn--ghost !py-2 !px-3 text-xs" onClick={openTake} title={t('takeHwBtn')}>
+              <Users size={14} />
+              {t('takeHwBtn')}
+            </button>
+          )
+          const dlBtn = settings.takeHwEnabled && (
+            <button
+              className="btn btn--ghost !py-2 !px-3 text-xs"
+              onClick={quickDownload}
+              disabled={dlBusy}
+              title={t('takeHwQuickDlHint')}
+            >
+              <FileDown size={14} />
+              {dlBusy ? '…' : t('takeHwQuickDl')}
+            </button>
+          )
+          return (canSubmit || canRetake || canDelete) ? (
+            <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">
+              {canSubmit && (
+                <button className="btn btn--primary !py-2 !px-3 text-xs" onClick={() => setSubmitOpen(true)} title={t('hwSubmit')}>
+                  <UploadCloud size={14} />
+                  {t('hwSubmit')}
+                </button>
+              )}
+              {/* «Запрос на пересдачу» (оригинальная кнопка request_resit):
+                  открывает то же окно сдачи, сервер списывает −2 топгема */}
+              {canRetake && (
+                <button className="btn btn--primary !py-2 !px-3 text-xs" onClick={() => setSubmitOpen(true)} title={t('hwRetake')}>
+                  <RefreshCw size={14} />
+                  {t('hwRetake')}
+                  <span className="hw-retake-price">−2 <Gem size={11} /></span>
+                </button>
+              )}
+              {canDelete && (
+                <button className="btn btn--ghost !py-2 !px-3 text-xs" onClick={() => setConfirmDelete(true)} title={t('hwDelete')}>
+                  <Trash2 size={14} />
+                  {t('hwDelete')}
+                </button>
+              )}
+              {dlBtn}
+              {takeBtn}
+            </div>
+          ) : (takeBtn || dlBtn) ? (
+            <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">
+              {dlBtn}
+              {takeBtn}
+            </div>
+          ) : null
+        })()}
       </div>
 
       {submitOpen && (
@@ -722,6 +806,10 @@ function HwCard({ it, t, fmtShort }) {
           onClose={() => setSubmitOpen(false)}
           onDone={(m) => { if (m) setMsg(m); invalidate() }}
         />
+      )}
+
+      {takeOpen && (
+        <TakeHwModal hw={it} onClose={() => setTakeOpen(false)} />
       )}
     </div>
   )
@@ -740,7 +828,7 @@ const HW_MIN_TEXT = 5
 const HW_MAX_TEXT = 500
 const HW_BAD_EXT = ['txt', 'csv'] // как в оригинале: .txt и .csv запрещены
 
-function SubmitModal({ hw, retake = false, onClose, onDone }) {
+export function SubmitModal({ hw, retake = false, onClose, onDone }) {
   const { t } = useI18n()
   const { user } = useAuth()
   const isLab = hw?.workType === 1
@@ -756,6 +844,13 @@ function SubmitModal({ hw, retake = false, onClose, onDone }) {
   const [error, setError] = useState(null)
   const [dragOver, setDragOver] = useState(false)
   const fileRef = useRef(null)
+  // Длинный текст → файл: формат (.docx по умолчанию / .md), созданный файл,
+  // скрытие плашки-предложения и состояние сборки файла
+  const [fmt, setFmt] = useState('docx')
+  const [textFile, setTextFile] = useState(null)
+  const [offerHidden, setOfferHidden] = useState(false)
+  const [makeErr, setMakeErr] = useState(null)
+  const [makingFile, setMakingFile] = useState(false)
 
   const evalTags = useQuery({
     queryKey: qk.hwEvalTags,
@@ -788,9 +883,66 @@ function SubmitModal({ hw, retake = false, onClose, onDone }) {
   const toggleTag = (id) =>
     setTags((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
 
+  // Сбор файла из длинного текста: .docx через динамический import('docx')
+  // (библиотека не попадает в основной бандл), .md — обычный UTF-8 файл.
+  // Содержимое — ровно введённый текст: переносы строк сохраняются как есть,
+  // никаких заголовков, шапки с ФИО, блоков кода и оформления.
+  const makeTextFile = async () => {
+    setMakeErr(null)
+    setMakingFile(true)
+    try {
+      const text = answer
+      let created
+      if (fmt === 'md') {
+        created = new File([text], 'hw.md', { type: 'text/markdown;charset=utf-8' })
+      } else {
+        const { Document, Packer, Paragraph, TextRun } = await import('docx')
+        const paragraphs = text.split(/\r\n|\r|\n/).map((line) =>
+          line
+            ? new Paragraph({ children: [new TextRun({ text: line })] })
+            : new Paragraph({}),
+        )
+        const doc = new Document({ sections: [{ children: paragraphs }] })
+        // В браузере — toBlob (toBuffer из docx работает только в Node)
+        const blob = await Packer.toBlob(doc)
+        created = new File(
+          [blob],
+          'hw.docx',
+          { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+        )
+      }
+      setTextFile(created)
+    } catch {
+      setMakeErr(t('hwFileCreateFail'))
+    } finally {
+      setMakingFile(false)
+    }
+  }
+
+  const removeTextFile = () => {
+    setTextFile(null)
+    setMakeErr(null)
+    setOfferHidden(false)
+  }
+
+  const onAnswerChange = (e) => {
+    const v = e.target.value
+    setAnswer(v)
+    // Текст снова в пределах лимита — плашка-предложение возвращается
+    if (v.trim().length <= HW_MAX_TEXT) setOfferHidden(false)
+  }
+
   const textLen = answer.trim().length
-  const textBad = textLen > 0 && textLen < HW_MIN_TEXT
-  const canSend = (textLen >= HW_MIN_TEXT || file) && !fileErr
+  const longText = textLen > HW_MAX_TEXT
+  const textBad = !textFile && textLen > 0 && textLen < HW_MIN_TEXT
+  // Правила отправки:
+  //  • файл из длинного текста создан → можно (в answerText уйдёт заглушка);
+  //  • выбран файл вручную → текст длиннее 500 отправить нельзя (сообщение у поля);
+  //  • без файла — прежние лимиты 5–500 символов.
+  const canSend = !fileErr && (
+    textFile ||
+    (file ? textLen <= HW_MAX_TEXT : textLen >= HW_MIN_TEXT && textLen <= HW_MAX_TEXT)
+  )
 
   const send = async () => {
     setError(null)
@@ -798,8 +950,9 @@ function SubmitModal({ hw, retake = false, onClose, onDone }) {
       const spentTime = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
       const created = await createMutation.mutateAsync({
         id: hw.id,
-        file: file || '',
-        answerText: answer.trim(),
+        file: file || textFile || '',
+        // Для файла из длинного текста — заглушка вместо полного текста
+        answerText: textFile ? t('hwAnswerStub') : answer.trim(),
         spentTime,
       })
       // Оценка ДЗ — вторым шагом (как в оригинале), только если что-то выбрано
@@ -866,8 +1019,9 @@ function SubmitModal({ hw, retake = false, onClose, onDone }) {
         )}
 
         <div className="modal-scroll flex flex-col gap-3">
-          {/* Файл: drag&drop + выбор по клику */}
-          <div>
+          {/* Файл: drag&drop + выбор по клику (скрыт, пока текст отправляется файлом) */}
+          {!textFile && (
+            <div>
             {file ? (
               <div className="dropzone is-file">
                 <FileUp size={18} style={{ color: 'var(--accent)' }} />
@@ -906,25 +1060,101 @@ function SubmitModal({ hw, retake = false, onClose, onDone }) {
               aria-label={t('hwDropFile')}
             />
             {fileErr && <div className="text-xs mt-1 font-semibold" style={{ color: 'var(--danger)' }}>{fileErr}</div>}
-          </div>
+            </div>
+          )}
 
           {/* Текстовый ответ */}
           <div>
             <div className="flex items-center justify-between mb-1">
               <label htmlFor="hw-answer" className="text-sm text-muted">{t('hwAnswer')}</label>
-              <span className={`text-xs ${textLen > HW_MAX_TEXT ? 'font-bold' : 'text-muted'}`} style={textLen > HW_MAX_TEXT ? { color: 'var(--danger)' } : undefined}>
+              <span className={`text-xs ${longText ? 'font-bold' : 'text-muted'}`} style={longText ? { color: 'var(--danger)' } : undefined}>
                 {textLen} / {HW_MAX_TEXT}
               </span>
             </div>
+
+            {/* Файл из длинного текста создан: карточка + заблокированное поле */}
+            {textFile ? (
+              <div className="hw-textfile-card mb-2">
+                <Paperclip size={16} className="shrink-0" style={{ color: 'var(--accent)' }} />
+                <span className="text-sm font-semibold truncate flex-1 min-w-0">
+                  {textFile.name} · {t('hwTextFileChars', { n: textLen })}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn--ghost hw-offer-btn"
+                  onClick={removeTextFile}
+                >
+                  {t('hwRemoveTextFile')}
+                </button>
+              </div>
+            ) : file && longText ? (
+              /* Файл выбран вручную: превращать текст в файл нельзя */
+              <div className="hw-offer hw-offer--warn mb-2">
+                <span className="hw-offer__text">{t('hwFileTextConflict')}</span>
+              </div>
+            ) : longText && !offerHidden ? (
+              /* Длинный текст: предложение отправить файлом (.docx / .md) */
+              <div className="hw-offer mb-2">
+                <span className="hw-offer__text">{t('hwLongTextOffer')}</span>
+                <div className="hw-fmt-row" role="group" aria-label={t('hwLongTextOffer')}>
+                  <button
+                    type="button"
+                    className={`hw-fmt-chip ${fmt === 'docx' ? 'is-active' : ''}`}
+                    onClick={() => setFmt('docx')}
+                    aria-pressed={fmt === 'docx'}
+                  >
+                    {t('hwFmtDocx')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`hw-fmt-chip ${fmt === 'md' ? 'is-active' : ''}`}
+                    onClick={() => setFmt('md')}
+                    aria-pressed={fmt === 'md'}
+                  >
+                    {t('hwFmtMd')}
+                  </button>
+                </div>
+                <div className="hw-offer__btns">
+                  <button
+                    type="button"
+                    className="btn btn--primary hw-offer-btn"
+                    disabled={makingFile}
+                    onClick={makeTextFile}
+                  >
+                    <Paperclip size={15} />
+                    {makingFile ? t('hwMakingFile') : t('hwAsFile')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost hw-offer-btn"
+                    onClick={() => setOfferHidden(true)}
+                  >
+                    {t('hwCancel')}
+                  </button>
+                </div>
+                {makeErr && (
+                  <div className="text-xs font-semibold" style={{ color: 'var(--danger)' }}>{makeErr}</div>
+                )}
+              </div>
+            ) : null}
+
             <textarea
               id="hw-answer"
               className="field"
               rows={3}
-              maxLength={HW_MAX_TEXT}
               value={answer}
               placeholder={t('hwAnswerPh')}
-              onChange={(e) => setAnswer(e.target.value)}
+              disabled={!!textFile}
+              onChange={onAnswerChange}
             />
+            {textFile && (
+              <div className="text-xs mt-1 text-muted">{t('hwTextSentAsFile', { name: textFile.name })}</div>
+            )}
+            {!textFile && longText && offerHidden && (
+              <div className="text-xs mt-1 font-semibold" style={{ color: 'var(--danger)' }}>
+                {t('hwTooLong', { n: HW_MAX_TEXT })}
+              </div>
+            )}
             {textBad && (
               <div className="text-xs mt-1 font-semibold" style={{ color: 'var(--danger)' }}>
                 {t('hwMinLen', { n: HW_MIN_TEXT })}

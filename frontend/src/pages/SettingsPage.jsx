@@ -3,6 +3,7 @@ import { useQuery, useMutation } from '@tanstack/react-query'
 import {
   Sun, Moon, Monitor, Languages, Zap, Info, User, LogOut, Eraser, BookOpen,
   ListTree, ChevronDown, Eye, EyeOff, Bell, KeyRound, Users, ShieldCheck,
+  ArrowLeftRight,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { useSettings } from '../settings/SettingsContext'
@@ -269,7 +270,7 @@ function GroupSwitcher() {
 
 export default function SettingsPage() {
   const { t } = useI18n()
-  const { settings, setTheme, setLang, setAutoRateMode, setAutoRateMark, setDeadlineNotify } = useSettings()
+  const { settings, setTheme, setLang, setAutoRateMode, setAutoRateMark, setDeadlineNotify, setTakeHwEnabled, setTakeHwMode } = useSettings()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [, force] = useState(0)
@@ -292,6 +293,12 @@ export default function SettingsPage() {
     { key: 'off', label: t('setModeOff') },
     { key: 'auto', label: t('setModeAuto') },
     { key: 'confirm', label: t('setModeConfirm') },
+  ]
+
+  // Обмен ДЗ с другом: окно на карточке или страница сравнения
+  const takeHwModes = [
+    { key: 'modal', label: t('setTakeHwModal') },
+    { key: 'compare', label: t('setTakeHwCompare') },
   ]
 
   const handleLogout = () => {
@@ -443,6 +450,46 @@ export default function SettingsPage() {
               </button>
             </div>
           )}
+        </Card>
+
+        {/* Обмен ДЗ с другом: включение (по умолчанию выключено) + выбор режима */}
+        <Card title={t('setTakeHw')} icon={<ArrowLeftRight size={17} />}>
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold">{t('setTakeHwEnable')}</div>
+              <div className="text-xs text-muted">{t('setTakeHwEnableDesc')}</div>
+            </div>
+            <Switch
+              on={Boolean(settings.takeHwEnabled)}
+              onChange={setTakeHwEnabled}
+              label={t('setTakeHwEnable')}
+            />
+          </div>
+          {settings.takeHwEnabled && (
+            <div className="pt-3 mt-3" style={{ borderTop: '1px solid var(--border)' }}>
+              <div className="text-sm font-semibold mb-2">{t('setTakeHwMode')}</div>
+              <div className="flex flex-wrap gap-2 mb-2">
+                {takeHwModes.map((m) => (
+                  <button
+                    key={m.key}
+                    className={`chip ${settings.takeHwMode === m.key ? 'is-active' : ''}`}
+                    onClick={() => setTakeHwMode(m.key)}
+                    aria-pressed={settings.takeHwMode === m.key}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <div className="text-xs text-muted max-w-[520px]">
+                {settings.takeHwMode === 'modal' ? t('setTakeHwModalDesc') : ''}
+                {settings.takeHwMode === 'compare' ? t('setTakeHwCompareDesc') : ''}
+              </div>
+            </div>
+          )}
+          <p className="text-xs text-muted mt-3 mb-0 flex items-start gap-2">
+            <ShieldCheck size={14} className="shrink-0 mt-0.5" />
+            {t('setTakeHwNote')}
+          </p>
         </Card>
 
         {/* Напоминания о дедлайнах */}

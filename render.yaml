@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: journal-react
+    name: newjournal
     runtime: node
     rootDir: frontend
     plan: free
