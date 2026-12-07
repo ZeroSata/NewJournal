@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NewJournal</string>
+    <string name="title_activity_main">NewJournal</string>
+    <string name="package_name">ru.journal.app</string>
+    <string name="custom_url_scheme">ru.journal.app</string>
+</resources>

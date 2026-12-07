@@ -1,5 +1,5 @@
-import React from 'react'
-import { Search, Inbox, AlertTriangle } from 'lucide-react'
+import React, { useState } from 'react'
+import { Search, Inbox, AlertTriangle, ChevronDown } from 'lucide-react'
 import { useI18n } from '../i18n/I18nContext'
 
 export function Card({ title, icon, children, className = '', actions = null }) {
@@ -124,4 +124,41 @@ export function MarkPill({ mark }) {
 
 export function Tag({ kind, children }) {
   return <span className={`tag tag--${kind}`}>{children}</span>
+}
+
+/**
+ * Карточка-аккордеон: заголовок — кнопка с aria-expanded, тело раскрывается
+ * по клику. По умолчанию ЗАКРЫТА (мобильная главная: второстепенные блоки
+ * не должны занимать первый экран). Анимация стрелки отключается CSS-ом
+ * при prefers-reduced-motion.
+ */
+export function CollapsibleCard({ title, icon, children, defaultOpen = false, className = '' }) {
+  const [open, setOpen] = useState(defaultOpen)
+  const bodyId = React.useId()
+  return (
+    <div className={`card coll-card ${className}`}>
+      <button
+        type="button"
+        className="coll-card__head"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={bodyId}
+      >
+        <span className="card__title !mb-0">
+          {icon}
+          {title}
+        </span>
+        <ChevronDown
+          size={17}
+          className="coll-card__chev"
+          style={{ transform: open ? 'rotate(180deg)' : 'none' }}
+        />
+      </button>
+      {open && (
+        <div className="coll-card__body" id={bodyId}>
+          {children}
+        </div>
+      )}
+    </div>
+  )
 }

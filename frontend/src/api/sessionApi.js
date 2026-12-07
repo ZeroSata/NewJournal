@@ -136,29 +136,79 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let guestHwCache = null
 let myHwCache = null
 
+// ── Пейсинг и параллельный сбор (ускорение) ─────────────────────────────────
+// Прежний сбор шёл строго последовательно: 8 комбинаций (тип × статус) ×
+// страницы с паузой после каждого ответа — десятки секунд на журнал.
+// Теперь запросы выполняются параллельными потоками, но их СТАРТЫ разнесены
+// минимум на paceMs: суммарный темп остаётся безопасным для сервера, а ожидание
+// сети перекрывается. При 429 глобальный интервал растёт (адаптивно), при
+// успехах плавно возвращается к базовому.
+const PACE_MIN = 140
+let paceMs = PACE_MIN
+let lastStart = 0
+let paceChain = Promise.resolve()
+
+/** Очередь стартов: разносим начала запросов по времени, выполнение — параллельно */
+function paced(fn) {
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  const run = paceChain.then(async () => {
+    const wait = lastStart + paceMs - Date.now()
+    if (wait > 0) await sleep(wait)
+    lastStart = Date.now()
+    release() // следующий запрос готовится к старту, не дожидаясь ответа этого
+    return fn()
+  })
+  paceChain = gate
+  return run
+}
+
+/** Запрос списка с повторами: 429 → экспоненциальная пауза + подъём темпа */
+async function listRequest(doFetch, params) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await paced(() => doFetch(params))
+      if (paceMs > PACE_MIN) paceMs = Math.max(PACE_MIN, paceMs - 10)
+      return res
+    } catch (e) {
+      if (e?.status === 429 && attempt < 4) {
+        paceMs = Math.min(2000, Math.round(paceMs * 1.8))
+        await sleep(600 * (attempt + 1) + Math.round(Math.random() * 400))
+        continue
+      }
+      throw e
+    }
+  }
+}
+
+/** Пул фиксированной ширины: worker по всем элементам не более limit потоков */
+async function pool(items, limit, worker) {
+  const results = new Array(items.length)
+  let next = 0
+  const lane = async () => {
+    while (next < items.length) {
+      const i = next++
+      results[i] = await worker(items[i], i)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane))
+  return results
+}
+
+const HW_COMBOS = []
+for (const type of [0, 1]) for (const status of [0, 1, 2, 3]) HW_COMBOS.push({ type, status })
+
 /**
  * Полный сбор списка работ одного типа: идём по страницам, пока появляются
  * новые id (сервер повторяет часть работ на каждой странице и не отдаёт
  * признак конца — поведение то же, что у useHomeworkInfinite).
- * Между страницами — пауза и повтор при 429: сбор идёт по 8 комбинациям
- * (тип × статус) и без пауз сервер отвечает Too Many Requests (проверено живьём).
+ * Паузы между страницами не нужны: безопасный интервал задаёт общий пейсинг.
  */
 async function collectAll(requestFn, { type, status }) {
   const out = []
   const seen = new Set()
   for (let page = 1; page <= 10; page++) {
-    if (page > 1) await sleep(120)
-    let list
-    try {
-      list = await requestFn({ page, status, type })
-    } catch (e) {
-      if (e?.status === 429) {
-        await sleep(3000)
-        list = await requestFn({ page, status, type })
-      } else {
-        throw e
-      }
-    }
+    const list = await requestFn({ page, status, type })
     const arr = Array.isArray(list) ? list : []
     if (!arr.length) break
     let fresh = false
@@ -175,27 +225,27 @@ async function collectAll(requestFn, { type, status }) {
 
 /**
  * Все работы гостя (типы ДЗ и ЛР, статусы 0–3) одним вызовом.
+ * 8 комбинаций (тип × статус) собираются ПАРАЛЛЕЛЬНО (4 потока) через общий
+ * пейсинг — сбор в несколько раз быстрее прежнего последовательного.
  * Возвращает массив { ...item, workType } — без дублей по id.
  * Данные остаются в памяти вызывающего компонента.
+ * onProgress(собрано) — для живого счётчика на странице сравнения.
  */
-export async function collectGuestHw(force = false) {
+export async function collectGuestHw(force = false, onProgress) {
   if (!force && guestHwCache) return guestHwCache
   const out = []
   const seen = new Set()
   const guestList = (opts) =>
-    guestRequest('/homework/operations/list', {
-      params: { page: opts.page, status: opts.status, type: opts.type },
-    })
-  for (const type of [0, 1]) {
-    for (const status of [0, 1, 2, 3]) {
-      const items = await collectAll(guestList, { type, status })
-      for (const it of items) {
-        if (seen.has(it.id)) continue
-        seen.add(it.id)
-        out.push({ ...it, workType: type })
-      }
+    listRequest((p) => guestRequest('/homework/operations/list', { params: p }), opts)
+  await pool(HW_COMBOS, 4, async (combo) => {
+    const items = await collectAll(guestList, combo)
+    for (const it of items) {
+      if (seen.has(it.id)) continue
+      seen.add(it.id)
+      out.push({ ...it, workType: combo.type })
     }
-  }
+    onProgress?.(out.length)
+  })
   guestHwCache = out
   return out
 }
@@ -214,25 +264,24 @@ export function invalidateMyHwCache() {
  * То же для ОСНОВНОГО аккаунта — на странице сравнения нужны статусы
  * «моих» работ, а список страницы ДЗ лежит в react-query постранично.
  * Идёт через общий request() клиента: свой Authorization и refresh.
+ * Комбинации собираются параллельно; свой и чужой журналы качаются
+ * одновременно — общий пейсинг не даёт суммарному темпу превысить лимит.
  */
-export async function collectMyHw(force = false) {
+export async function collectMyHw(force = false, onProgress) {
   if (!force && myHwCache) return myHwCache
   const out = []
   const seen = new Set()
-  const myRequest = (opts) =>
-    request('/homework/operations/list', {
-      params: { page: opts.page, status: opts.status, type: opts.type },
-    })
-  for (const type of [0, 1]) {
-    for (const status of [0, 1, 2, 3]) {
-      const items = await collectAll(myRequest, { type, status })
-      for (const it of items) {
-        if (seen.has(it.id)) continue
-        seen.add(it.id)
-        out.push({ ...it, workType: type })
-      }
+  const myList = (opts) =>
+    listRequest((p) => request('/homework/operations/list', { params: p }), opts)
+  await pool(HW_COMBOS, 4, async (combo) => {
+    const items = await collectAll(myList, combo)
+    for (const it of items) {
+      if (seen.has(it.id)) continue
+      seen.add(it.id)
+      out.push({ ...it, workType: combo.type })
     }
-  }
+    onProgress?.(out.length)
+  })
   myHwCache = out
   return out
 }
@@ -240,26 +289,13 @@ export async function collectMyHw(force = false) {
 /** Найти работу гостя по id задания (статусы 0–3, оба типа, ранний выход) */
 export async function findGuestHw(id, workType) {
   const types = workType === 1 ? [1, 0] : [0, 1] // вероятный тип первым
+  const guestList = (opts) =>
+    listRequest((p) => guestRequest('/homework/operations/list', { params: p }), opts)
   for (const type of types) {
     for (const status of [0, 1, 2, 3]) {
-      if (type !== types[0] || status !== 0) await sleep(100) // пауза против 429
       const seen = new Set()
       for (let page = 1; page <= 10; page++) {
-        let list
-        try {
-          list = await guestRequest('/homework/operations/list', {
-            params: { page, status, type },
-          })
-        } catch (e) {
-          if (e?.status === 429) {
-            await sleep(3000)
-            list = await guestRequest('/homework/operations/list', {
-              params: { page, status, type },
-            })
-          } else {
-            throw e
-          }
-        }
+        const list = await guestList({ page, status, type })
         const arr = Array.isArray(list) ? list : []
         if (!arr.length) break
         const hit = arr.find((it) => it?.id === id)

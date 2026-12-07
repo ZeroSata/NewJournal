@@ -1,0 +1,259 @@
+/* ─── Мобильная адаптация v1.5 ────────────────────────────────────────────────
+   Подключается ПОСЛЕ global.css (import в main.jsx), чтобы побеждать его
+   по порядку каскада. Здесь только мобильное: нижняя навигация, шторка «Ещё»,
+   компактная статистика, аккордеоны. На десктопе (≥921px) ни один блок
+   ниже не активен — десктопная раскладка не меняется. */
+
+/* Нижняя панель навигации: 5 равных кнопок, safe-area для iPhone */
+.mnav { display: none; }
+
+@media (max-width: 920px) {
+  .mnav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    background: var(--topbar-bg);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -6px 24px rgba(9, 14, 20, 0.08);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@media (min-width: 921px) {
+  .mnav, .mnav-overlay, .mnav-sheet { display: none !important; }
+}
+
+.mnav__btn {
+  position: relative;
+  min-height: 56px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+.mnav__btn:hover, .mnav__btn.is-active { color: var(--accent); text-decoration: none; }
+.mnav__icon { position: relative; display: inline-flex; }
+
+/* Подпись не вылезает за кнопку: короткий текст + ellipsis на всякий случай */
+.mnav__label {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.15;
+  max-width: 100%;
+  padding: 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Бейдж у иконки: якорь от центра кнопки, чтобы не зависеть от её ширины */
+.mnav__badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 8px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  max-width: 44px;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px var(--topbar-bg);
+  pointer-events: none;
+}
+
+/* Точка «сдавать сегодня» на табе ДЗ */
+.mnav__dot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning);
+  animation: due-pulse 2s ease infinite;
+}
+
+/* Страницы не должны уходить под панель */
+.has-mnav .page { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+.has-mnav .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+
+/* ── Шторка «Ещё»: все разделы + выход ───────────────────────────────────── */
+.mnav-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 79;
+  background: rgba(9, 14, 20, 0.5);
+  animation: mnav-fade 0.18s ease;
+}
+
+.mnav-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  max-height: min(72dvh, 560px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 18px 18px 0 0;
+  box-shadow: var(--shadow);
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: mnav-slide-up 0.22s ease;
+}
+
+.mnav-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px 8px;
+}
+.mnav-sheet__title { font-size: 15px; font-weight: 800; }
+
+.mnav-sheet__rows {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mnav-sheet__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.mnav-sheet__row:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
+.mnav-sheet__row.is-active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.mnav-sheet__row svg { flex-shrink: 0; }
+
+.mnav-sheet__footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+
+@keyframes mnav-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes mnav-slide-up {
+  from { transform: translateY(14px); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* ── Компактная статистика на главной (2 плашки в ряд, иконка слева) ─────── */
+@media (max-width: 920px) {
+  /* Чипы-фильтры с длинными названиями предметов (Оценки/Посещаемость):
+     nowrap распирал строку до 660px и давал горизонтальную прокрутку */
+  .chip {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.3;
+  }
+
+  /* Селекты-фильтры (Материалы, Посещаемость): option распирает select
+     до ширины самой длинной строки — ограничиваем контейнером */
+  .field { max-width: 100%; }
+
+  .stats-grid--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+  .stats-grid--compact .stat-card {
+    display: grid;
+    grid-template-columns: 36px 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 10px;
+    row-gap: 1px;
+    align-items: center;
+    padding: 10px 12px;
+  }
+  .stats-grid--compact .stat-card__icon {
+    grid-row: 1 / 3;
+    width: 34px;
+    height: 34px;
+    margin-bottom: 0;
+  }
+  .stats-grid--compact .stat-card__value { font-size: 20px; }
+  .stats-grid--compact .stat-card__label { font-size: 11px; line-height: 1.3; }
+  .stats-grid--compact .stat-card__delta { display: none; }
+}
+
+/* ── Свёрнутые карточки-аккордеоны на главной ────────────────────────────── */
+.coll-card { padding: 0; overflow: hidden; }
+.coll-card__head {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.coll-card__head:hover { background: var(--surface-2); }
+.coll-card__chev { color: var(--text-muted); transition: transform 0.2s ease; flex-shrink: 0; }
+.coll-card__body {
+  padding: 2px 16px 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* Горизонтальная прокрутка таблиц на телефоне — с инерцией iOS.
+   Таблицы на страницах уже завёрнуты в .overflow-x-auto / .table-scroll —
+   здесь даём таблице минимальную ширину, чтобы колонки не сжимались в кашу */
+.overflow-x-auto .marks-table,
+.table-scroll .marks-table { min-width: 480px; }
+.table-scroll { -webkit-overflow-scrolling: touch; }
+
+/* Уважаем prefers-reduced-motion: без анимаций панели и шторки */
+@media (prefers-reduced-motion: reduce) {
+  .mnav__btn, .mnav__dot, .mnav-overlay, .mnav-sheet, .coll-card__chev {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Очень узкие экраны (320–380px): подпись «Расписание» требует ~71px —
+   на 5 кнопок по 64px не влезает, поэтому чуть мельче */
+@media (max-width: 380px) {
+  .mnav__label { font-size: 9px; }
+}

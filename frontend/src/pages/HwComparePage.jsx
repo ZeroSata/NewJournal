@@ -213,6 +213,8 @@ export default function HwComparePage() {
   const [copiedTmr, setCopiedTmr] = useState(null)
   // Строка, с которой открыли быструю сдачу (модалка SubmitModal)
   const [submitRow, setSubmitRow] = useState(null)
+  // Живой счётчик сбора журналов { my, friend } — виден вместо статики
+  const [progress, setProgress] = useState(null)
   // Однопоточный сбор: guestLogin эмитит состояние дважды (токены → user-info),
   // плюс onChanged после входа — без guard-a load() стартовал бы трижды
   // параллельно, и шквал запросов снова упирался бы в 429
@@ -228,24 +230,58 @@ export default function HwComparePage() {
     loadingRef.current = true
     setBusy(true)
     setError(null)
+    setProgress(null)
     try {
-      // Свои и чужие списки грузим ПОСЛЕДОВАТЕЛЬНО: два параллельных
-      // обхода страниц дают шквал запросов и 429 от сервера.
-      // force=true — кнопка «Обновить»: идём мимо кеша в памяти вкладки
-      const myList = await collectMyHw(force)
+      // Свои и чужие списки собираем ПАРАЛЛЕЛЬНО: общий пейсинг в sessionApi
+      // держит суммарный темп запросов безопасным (429 обрабатывается там же,
+      // с адаптивным замедлением), а полный сбор занимает вдвое меньше времени.
+      const [myList, friendList] = await Promise.all([
+        collectMyHw(force, (n) => setProgress((p) => ({ my: n, friend: p?.friend ?? 0 }))),
+        collectGuestHw(force, (n) => setProgress((p) => ({ my: p?.my ?? 0, friend: n }))),
+      ])
       setMine(myList)
-      const friendList = await collectGuestHw(force)
       setFriendHw(friendList)
     } catch (e) {
       setError(e?.message || t('cmpLoadFail'))
     } finally {
       loadingRef.current = false
       setBusy(false)
+      setProgress(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => { load() }, [guest, load])
+
+  // Тихая синхронизация «своих» работ в фоне: без спиннера и без блокировки
+  // таблицы — оптимистичная версия остаётся на экране, пока едут свежие данные
+  const refreshMineQuiet = useCallback(async () => {
+    try {
+      const myList = await collectMyHw(true)
+      if (getGuest()) setMine(myList)
+    } catch { /* оставляем оптимистичную версию до следующего обновления */ }
+  }, [])
+
+  // Оптимистичное обновление строки после сдачи: статусы меняются мгновенно
+  // (бейдж «можно взять» гаснет), детали подтянет тихая синхронизация
+  const patchMineSubmitted = useCallback((row, { answer, hasFile }) => {
+    setMine((cur) => {
+      if (!cur) return cur
+      const idx = cur.findIndex((it) => it?.id === row.id)
+      if (idx < 0) return cur
+      const stub = {
+        ...(cur[idx].homework_stud || {}),
+        auto_mark: false,
+        mark: null,
+        stud_answer: answer || (hasFile ? '…' : ''),
+        file_path: null,
+        filename: null,
+      }
+      const copy = cur.slice()
+      copy[idx] = { ...cur[idx], homework_stud: stub }
+      return copy
+    })
+  }, [])
 
   // Строки сравнения: объединение по id задания
   const rows = useMemo(() => {
@@ -387,7 +423,11 @@ export default function HwComparePage() {
       ) : busy ? (
         <div className="flex flex-col items-center gap-2 py-8">
           <Spinner />
-          <span className="text-xs text-muted">{t('cmpLoading')}</span>
+          <span className="text-xs text-muted">
+            {progress
+              ? t('cmpLoadingProgress', { a: progress.my, b: progress.friend })
+              : t('cmpLoading')}
+          </span>
         </div>
       ) : error ? (
         <div className="card">
@@ -464,9 +504,11 @@ export default function HwComparePage() {
           onClose={() => setSubmitRow(null)}
           onDone={(m) => {
             if (m?.ok) {
-              // статус «моей» работы изменился — кеш списков устарел
+              // мгновенно правим строку и тихо синхронизируемся в фоне:
+              // после сдачи не нужно ждать перекачку обоих журналов
+              patchMineSubmitted(submitRow, m)
               invalidateMyHwCache()
-              load()
+              refreshMineQuiet()
             }
           }}
         />

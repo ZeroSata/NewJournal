@@ -3,7 +3,7 @@ import { useQuery, useMutation } from '@tanstack/react-query'
 import {
   Sun, Moon, Monitor, Languages, Zap, Info, User, LogOut, Eraser, BookOpen,
   ListTree, ChevronDown, Eye, EyeOff, Bell, KeyRound, Users, ShieldCheck,
-  ArrowLeftRight,
+  ArrowLeftRight, Smartphone,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { useSettings } from '../settings/SettingsContext'
@@ -270,7 +270,7 @@ function GroupSwitcher() {
 
 export default function SettingsPage() {
   const { t } = useI18n()
-  const { settings, setTheme, setLang, setAutoRateMode, setAutoRateMark, setDeadlineNotify, setTakeHwEnabled, setTakeHwMode } = useSettings()
+  const { settings, setTheme, setLang, setAutoRateMode, setAutoRateMark, setDeadlineNotify, setTakeHwEnabled, setTakeHwMode, setMobileNav } = useSettings()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [, force] = useState(0)
@@ -299,6 +299,13 @@ export default function SettingsPage() {
   const takeHwModes = [
     { key: 'modal', label: t('setTakeHwModal') },
     { key: 'compare', label: t('setTakeHwCompare') },
+  ]
+
+  // Меню на телефоне: нижняя панель или выезжающее меню (drawer)
+  const mobileNav = settings.mobileNav === 'drawer' ? 'drawer' : 'bottom'
+  const mobileNavModes = [
+    { key: 'bottom', label: t('setMobileNavBottom') },
+    { key: 'drawer', label: t('setMobileNavDrawer') },
   ]
 
   const handleLogout = () => {
@@ -388,6 +395,27 @@ export default function SettingsPage() {
         {/* Пункты меню сайдбара */}
         <Card title={t('setNavMenu')} icon={<ListTree size={17} />}>
           <NavMenuPicker />
+        </Card>
+
+        {/* Меню на телефоне: нижняя панель (по умолчанию) или выезжающее меню */}
+        <Card title={t('setMobileNav')} icon={<Smartphone size={17} />}>
+          <p className="text-xs text-muted mt-0 mb-3">{t('setMobileNavDesc')}</p>
+          <div className="flex flex-wrap gap-2 mb-2">
+            {mobileNavModes.map((m) => (
+              <button
+                key={m.key}
+                className={`chip ${mobileNav === m.key ? 'is-active' : ''}`}
+                onClick={() => setMobileNav(m.key)}
+                aria-pressed={mobileNav === m.key}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <div className="text-xs text-muted max-w-[520px]">
+            {mobileNav === 'bottom' ? t('setMobileNavBottomDesc') : ''}
+            {mobileNav === 'drawer' ? t('setMobileNavDrawerDesc') : ''}
+          </div>
         </Card>
 
         {/* Автооценка: три режима вместо простого включателя */}

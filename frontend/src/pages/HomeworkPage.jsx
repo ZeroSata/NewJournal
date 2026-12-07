@@ -972,7 +972,8 @@ export function SubmitModal({ hw, retake = false, onClose, onDone }) {
           return
         }
       }
-      onDone({ ok: true, text: t('hwSubmitOk') })
+      // answer/hasFile — для оптимистичного обновления строки на странице сравнения
+      onDone({ ok: true, text: t('hwSubmitOk'), answer: answer.trim(), hasFile: Boolean(file || textFile) })
       onClose()
     } catch (e) {
       // Коды ошибок сервера — как в оригинале (HomeworkError):

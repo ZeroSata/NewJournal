@@ -16,8 +16,9 @@ import { useI18n } from '../i18n/I18nContext'
 import { useEvalTags } from '../hooks/useAutoRate'
 import { useDeadlines } from '../hooks/useDeadlines'
 import { useAuth } from '../auth/AuthContext'
-import { Card, StatCard, Spinner, ErrorBox, Empty, MarkPill, CardSkeleton } from '../components/ui'
+import { Card, StatCard, Spinner, ErrorBox, Empty, MarkPill, CardSkeleton, CollapsibleCard } from '../components/ui'
 import { GpaTrendChart, AttendanceTrendChart } from '../components/charts'
+import useMediaQuery from '../hooks/useMediaQuery'
 import { todayISO, nowMinutes as nowMinutesNow, prettyKey } from '../utils/format'
 
 const MONTHS = 7
@@ -35,6 +36,11 @@ export default function DashboardPage() {
     return () => clearInterval(id)
   }, [])
   const nowMinutes = nowTick
+
+  // Мобильная раскладка главной (≤920px): свой порядок блоков и «упаковка».
+  // Содержимое карточек то же — раскладывается по требованиям к телефону.
+  const isMobile = useMediaQuery('(max-width: 920px)')
+  const [chartTab, setChartTab] = useState('gpa') // какой график показывать в общем блоке
 
   const perf = useQuery({ queryKey: qk.academicPerformance, queryFn: apiAcademicPerformance })
   const attStat = useQuery({ queryKey: qk.attendanceStatistic, queryFn: apiAttendanceStatistic })
@@ -118,203 +124,315 @@ export default function DashboardPage() {
 
   const todayMarks = visits.data || []
 
+  // Дата в подзаголовке — одна на обе раскладки
+  const dateSubtitle = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
+
+  // ── Общие части карточек: один код для десктопа и телефона ────────────────
+  // Мобильная раскладка отличается только порядком и «упаковкой» блоков.
+
+  const statsBlock = (compact) => (
+    <div className={`stats-grid mb-4${compact ? ' stats-grid--compact' : ''}`}>
+      <StatCard
+        icon={<TrendingUp size={19} style={{ color: 'var(--accent)' }} />}
+        tone="accent"
+        value={perf.data ? `${perf.data.totalAllTime}` : '—'}
+        label={`${t('dashGpa')} · ${t('dashGpaAll')}`}
+        delta={perf.data ? `${t('dashGpaMonth')}: ${perf.data.totalMonth}` : ''}
+      />
+      <StatCard
+        icon={<CalendarCheck size={19} style={{ color: 'var(--success)' }} />}
+        tone="success"
+        value={attStat.data ? `${attStat.data.statTotal}%` : '—'}
+        label={`${t('dashAttendance')} · ${t('dashAttendanceTotal')}`}
+        delta={attStat.data ? `${t('dashAttendanceMonth')}: ${attStat.data.statMonth}% · ${t('dashAttendanceWeek')}: ${attStat.data.statWeek}%` : ''}
+      />
+      <StatCard
+        icon={<Gem size={19} style={{ color: 'var(--warning)' }} />}
+        tone="warning"
+        value={leaderPoints.data?.studentPosition ? `#${leaderPoints.data.studentPosition}` : '—'}
+        label={t('dashTopgems')}
+        delta={leaderPoints.data ? `${t('dashRank')} · ${t('dashTopgems')}: ${leaderPoints.data.totalCount ?? '—'}` : ''}
+      />
+      <StatCard
+        icon={<ClipboardCheck size={19} style={{ color: 'var(--info)' }} />}
+        tone="info"
+        value={hwCount(3)}
+        label={t('dashHwCurrent')}
+        delta={`${t('dashHwChecked')}: ${hwCount(1)} · ${t('dashHwOnCheck')}: ${hwCount(2)} · ${t('dashHwOverdue')}: ${hwCount(0)}`}
+      />
+    </div>
+  )
+
+  const gpaBody = (height) => (
+    gpaChart.isLoading ? (
+      <CardSkeleton />
+    ) : gpaChart.isError ? <ErrorBox onRetry={() => gpaChart.refetch()} /> : gpaData.length ? (
+      <GpaTrendChart data={gpaData} height={height} />
+    ) : (
+      <Empty text={t('noData')} />
+    )
+  )
+
+  const attBody = (height) => (
+    attChart.isLoading ? (
+      <CardSkeleton />
+    ) : attChart.isError ? <ErrorBox onRetry={() => attChart.refetch()} /> : attData.length ? (
+      <AttendanceTrendChart data={attData} height={height} />
+    ) : (
+      <Empty text={t('noData')} />
+    )
+  )
+
+  const lessonsCard = (
+    <LessonsCard
+      today={today}
+      tomorrow={tomorrow}
+      lessons={lessons}
+      showTomorrow={showTomorrow}
+      allFinished={allFinished}
+      tomorrowQuery={tomorrowQuery}
+      nowMinutes={nowMinutes}
+      t={t}
+    />
+  )
+
+  const marksBody = (
+    visits.isLoading ? (
+      <CardSkeleton />
+    ) : visits.isError ? (
+      <ErrorBox onRetry={() => visits.refetch()} />
+    ) : todayMarks.length === 0 ? (
+      <Empty text={t('dashNoMarksToday')} icon={Sparkles} />
+    ) : (
+      <div className="flex flex-col gap-2">
+        {todayMarks.map((v, i) => (
+          <div key={i} className="lesson-row !items-center">
+            <div className="lesson-row__num">{v.lesson_number ?? '—'}</div>
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold text-sm truncate">{v.spec_name}</div>
+              <div className="text-xs text-muted truncate">
+                {v.lesson_theme || v.teacher_name}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1 justify-end">
+              {MARK_FIELDS.filter((f) => v[f.key] != null).map((f) => (
+                <span key={f.key} title={t(f.label)}>
+                  <MarkPill mark={v[f.key]} />
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    )
+  )
+
+  const leadersBody = (
+    leaders.isLoading ? (
+      <CardSkeleton />
+    ) : leaders.isError ? (
+      <ErrorBox onRetry={() => leaders.refetch()} />
+    ) : !leaders.data?.length ? (
+      <Empty text={t('noData')} />
+    ) : (
+      <LeaderList list={leaders.data} t={t} />
+    )
+  )
+
+  const streamBody = (
+    streamLeaders.isLoading ? (
+      <CardSkeleton />
+    ) : streamLeaders.isError ? (
+      <ErrorBox onRetry={() => streamLeaders.refetch()} />
+    ) : !streamLeaders.data?.length ? (
+      <Empty text={t('noData')} />
+    ) : (
+      <>
+        {streamPoints.data?.studentPosition ? (
+          <p className="text-xs text-muted mt-0 mb-2">
+            {t('dashRankStream')}: <b>#{streamPoints.data.studentPosition}</b>
+          </p>
+        ) : null}
+        <LeaderList list={streamLeaders.data} t={t} />
+      </>
+    )
+  )
+
+  const examsBody = (
+    futureExams.isLoading ? (
+      <CardSkeleton />
+    ) : futureExams.isError ? (
+      <ErrorBox onRetry={() => futureExams.refetch()} />
+    ) : !futureExams.data?.length ? (
+      <Empty text={t('dashNoExamsSoon')} icon={GraduationCap} />
+    ) : (
+      <div className="flex flex-col gap-2">
+        {futureExams.data.map((e, i) => (
+          <div key={i} className="lesson-row !items-center">
+            <div className="lesson-row__num"><GraduationCap size={16} /></div>
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold text-sm truncate">
+                {e.spec_name || e.spec || e.name || e.subject_name}
+              </div>
+              <div className="text-xs text-muted truncate">
+                {e.teacher_name || e.teacher || e.fio_teach || ''}
+              </div>
+            </div>
+            {e.date && <span className="tag tag--mark">{e.date}</span>}
+            {e.mark != null && <MarkPill mark={e.mark} />}
+          </div>
+        ))}
+      </div>
+    )
+  )
+
+  const activityBody = (
+    activity.isLoading ? (
+      <CardSkeleton />
+    ) : activity.isError ? (
+      <ErrorBox onRetry={() => activity.refetch()} />
+    ) : !activity.data?.length ? (
+      <Empty text={t('dashNoActivity')} icon={Sparkles} />
+    ) : (
+      <div className="flex flex-col gap-1.5">
+        {activity.data.slice(0, 8).map((a, i) => {
+          // нормальные названия: перевод по коду награды, для неизвестных —
+          // человекочитаемый запасной вариант (prettyKey)
+          const key = `ach.${a.achievements_name}`
+          const raw = t(key)
+          const label = raw === key ? prettyKey(a.achievements_name) : raw
+          // COIN = «Топгемы», DIAMOND = «Топкоины» — словарь локализации оригинала
+          const isGems = a.point_types_name === 'COIN'
+          return (
+            <div key={i} className="flex items-center gap-3 py-1">
+              <span
+                className="inline-flex items-center justify-center rounded-lg shrink-0"
+                style={{ width: 30, height: 30, background: isGems ? 'var(--warning-soft)' : 'var(--accent-soft)' }}
+                title={isGems ? t('achTopgems') : t('achTopcoins')}
+              >
+                {isGems
+                  ? <Gem size={16} style={{ color: 'var(--warning)' }} />
+                  : <Coins size={16} style={{ color: 'var(--accent)' }} />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium truncate">{label}</div>
+                <div className="text-xs text-muted">{a.date}</div>
+              </div>
+              <span className="tag tag--mark">+{a.current_point}</span>
+            </div>
+          )
+        })}
+      </div>
+    )
+  )
+
+  // ── Мобильная раскладка (≤920px) ──────────────────────────────────────────
+  // Порядок: пары → оценки за сегодня (если есть) → дедлайны и «оценить
+  // занятие» (пустые скрыты) → компактная статистика → один блок графиков
+  // с переключателем → лидеры/экзамены/активность в свёрнутых аккордеонах.
+  // Цель: пары и статистика видны на 375×812 без прокрутки.
+  if (isMobile) {
+    return (
+      <main className="page">
+        <h1 className="page__title">{t('navHome')}</h1>
+        <p className="page__subtitle">{dateSubtitle}</p>
+
+        {lessonsCard}
+
+        {/* Оценки за сегодня — только если они есть (или ещё грузятся) */}
+        {(visits.isLoading || visits.isError || todayMarks.length > 0) && (
+          <Card title={t('dashTodayMarks')} icon={<Star size={17} />} className="mb-4">
+            {marksBody}
+          </Card>
+        )}
+
+        {/* Дедлайны и «оценить занятия» — пустые карточки скрыты */}
+        <DeadlinesCard t={t} hideOnEmpty className="mb-4" />
+        <EvalPendingCard t={t} hideOnEmpty className="mb-4" />
+
+        {statsBlock(true)}
+
+        {/* Один блок графиков: переключатель «Средний балл / Посещаемость»,
+            высота подстраивается под экран (220px…60vh — в charts.jsx) */}
+        <Card title={t('dashCharts')} icon={<TrendingUp size={17} />} className="mb-4">
+          <div className="flex flex-wrap gap-2 mb-3">
+            <button
+              type="button"
+              className={`chip ${chartTab === 'gpa' ? 'is-active' : ''}`}
+              aria-pressed={chartTab === 'gpa'}
+              onClick={() => setChartTab('gpa')}
+            >
+              {t('dashChartGpa')}
+            </button>
+            <button
+              type="button"
+              className={`chip ${chartTab === 'att' ? 'is-active' : ''}`}
+              aria-pressed={chartTab === 'att'}
+              onClick={() => setChartTab('att')}
+            >
+              {t('dashChartAtt')}
+            </button>
+          </div>
+          {chartTab === 'gpa' ? gpaBody('responsive') : attBody('responsive')}
+        </Card>
+
+        {/* Второстепенные блоки — свёрнутые карточки (аккордеон) */}
+        <div className="flex flex-col gap-3">
+          <CollapsibleCard title={t('dashLeaders')} icon={<Users size={17} />}>{leadersBody}</CollapsibleCard>
+          <CollapsibleCard title={t('dashLeadersStream')} icon={<Users size={17} />}>{streamBody}</CollapsibleCard>
+          <CollapsibleCard title={t('dashFutureExams')} icon={<GraduationCap size={17} />}>{examsBody}</CollapsibleCard>
+          <CollapsibleCard title={t('dashActivity')} icon={<Activity size={17} />}>{activityBody}</CollapsibleCard>
+        </div>
+      </main>
+    )
+  }
+
+  // ── Десктопная раскладка — как раньше ─────────────────────────────────────
   return (
     <main className="page">
       <h1 className="page__title">{t('navHome')}</h1>
-      <p className="page__subtitle">{today && new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p>
+      <p className="page__subtitle">{dateSubtitle}</p>
 
-      <div className="stats-grid mb-4">
-        <StatCard
-          icon={<TrendingUp size={19} style={{ color: 'var(--accent)' }} />}
-          tone="accent"
-          value={perf.data ? `${perf.data.totalAllTime}` : '—'}
-          label={`${t('dashGpa')} · ${t('dashGpaAll')}`}
-          delta={perf.data ? `${t('dashGpaMonth')}: ${perf.data.totalMonth}` : ''}
-        />
-        <StatCard
-          icon={<CalendarCheck size={19} style={{ color: 'var(--success)' }} />}
-          tone="success"
-          value={attStat.data ? `${attStat.data.statTotal}%` : '—'}
-          label={`${t('dashAttendance')} · ${t('dashAttendanceTotal')}`}
-          delta={attStat.data ? `${t('dashAttendanceMonth')}: ${attStat.data.statMonth}% · ${t('dashAttendanceWeek')}: ${attStat.data.statWeek}%` : ''}
-        />
-        <StatCard
-          icon={<Gem size={19} style={{ color: 'var(--warning)' }} />}
-          tone="warning"
-          value={leaderPoints.data?.studentPosition ? `#${leaderPoints.data.studentPosition}` : '—'}
-          label={t('dashTopgems')}
-          delta={leaderPoints.data ? `${t('dashRank')} · ${t('dashTopgems')}: ${leaderPoints.data.totalCount ?? '—'}` : ''}
-        />
-        <StatCard
-          icon={<ClipboardCheck size={19} style={{ color: 'var(--info)' }} />}
-          tone="info"
-          value={hwCount(3)}
-          label={t('dashHwCurrent')}
-          delta={`${t('dashHwChecked')}: ${hwCount(1)} · ${t('dashHwOnCheck')}: ${hwCount(2)} · ${t('dashHwOverdue')}: ${hwCount(0)}`}
-        />
-      </div>
+      {statsBlock(false)}
 
       <div className="grid-2 mb-4">
         <Card title={t('dashTrendGpa')} icon={<TrendingUp size={17} />}>
-          {gpaChart.isLoading ? (
-            <CardSkeleton />
-          ) : gpaChart.isError ? <ErrorBox onRetry={() => gpaChart.refetch()} /> : gpaData.length ? <GpaTrendChart data={gpaData} /> : <Empty text={t('noData')} />}
+          {gpaBody(280)}
         </Card>
         <Card title={t('dashTrendAttendance')} icon={<CalendarCheck size={17} />}>
-          {attChart.isLoading ? (
-            <CardSkeleton />
-          ) : attChart.isError ? <ErrorBox onRetry={() => attChart.refetch()} /> : attData.length ? <AttendanceTrendChart data={attData} /> : <Empty text={t('noData')} />}
+          {attBody(280)}
         </Card>
       </div>
 
       <div className="grid-2 mb-4">
-        <LessonsCard
-          today={today}
-          tomorrow={tomorrow}
-          lessons={lessons}
-          showTomorrow={showTomorrow}
-          allFinished={allFinished}
-          tomorrowQuery={tomorrowQuery}
-          nowMinutes={nowMinutes}
-          t={t}
-        />
+        {lessonsCard}
 
         {/* 6.1: оценки за сегодня */}
         <Card title={t('dashTodayMarks')} icon={<Star size={17} />}>
-          {visits.isLoading ? (
-            <CardSkeleton />
-          ) : visits.isError ? (
-            <ErrorBox onRetry={() => visits.refetch()} />
-          ) : todayMarks.length === 0 ? (
-            <Empty text={t('dashNoMarksToday')} icon={Sparkles} />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {todayMarks.map((v, i) => (
-                <div key={i} className="lesson-row !items-center">
-                  <div className="lesson-row__num">{v.lesson_number ?? '—'}</div>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-sm truncate">{v.spec_name}</div>
-                    <div className="text-xs text-muted truncate">
-                      {v.lesson_theme || v.teacher_name}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1 justify-end">
-                    {MARK_FIELDS.filter((f) => v[f.key] != null).map((f) => (
-                      <span key={f.key} title={t(f.label)}>
-                        <MarkPill mark={v[f.key]} />
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          {marksBody}
         </Card>
       </div>
 
       <div className="grid-2 mb-4">
         <Card title={t('dashLeaders')} icon={<Users size={17} />}>
-          {leaders.isLoading ? (
-            <CardSkeleton />
-          ) : leaders.isError ? (
-            <ErrorBox onRetry={() => leaders.refetch()} />
-          ) : !leaders.data?.length ? (
-            <Empty text={t('noData')} />
-          ) : (
-            <LeaderList list={leaders.data} t={t} />
-          )}
+          {leadersBody}
         </Card>
 
         {/* Рейтинг потока — раньше эндпоинты были, карточки не было */}
         <Card title={t('dashLeadersStream')} icon={<Users size={17} />}>
-          {streamLeaders.isLoading ? (
-            <CardSkeleton />
-          ) : streamLeaders.isError ? (
-            <ErrorBox onRetry={() => streamLeaders.refetch()} />
-          ) : !streamLeaders.data?.length ? (
-            <Empty text={t('noData')} />
-          ) : (
-            <>
-              {streamPoints.data?.studentPosition ? (
-                <p className="text-xs text-muted mt-0 mb-2">
-                  {t('dashRankStream')}: <b>#{streamPoints.data.studentPosition}</b>
-                </p>
-              ) : null}
-              <LeaderList list={streamLeaders.data} t={t} />
-            </>
-          )}
+          {streamBody}
         </Card>
       </div>
 
       <div className="grid-2 mb-4">
         {/* Блок «Ближайшие экзамены» — данные /dashboard/info/future-exams */}
         <Card title={t('dashFutureExams')} icon={<GraduationCap size={17} />}>
-          {futureExams.isLoading ? (
-            <CardSkeleton />
-          ) : futureExams.isError ? (
-            <ErrorBox onRetry={() => futureExams.refetch()} />
-          ) : !futureExams.data?.length ? (
-            <Empty text={t('dashNoExamsSoon')} icon={GraduationCap} />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {futureExams.data.map((e, i) => (
-                <div key={i} className="lesson-row !items-center">
-                  <div className="lesson-row__num"><GraduationCap size={16} /></div>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-sm truncate">
-                      {e.spec_name || e.spec || e.name || e.subject_name}
-                    </div>
-                    <div className="text-xs text-muted truncate">
-                      {e.teacher_name || e.teacher || e.fio_teach || ''}
-                    </div>
-                  </div>
-                  {e.date && <span className="tag tag--mark">{e.date}</span>}
-                  {e.mark != null && <MarkPill mark={e.mark} />}
-                </div>
-              ))}
-            </div>
-          )}
+          {examsBody}
         </Card>
 
         {/* Лента активности и наград — /dashboard/progress/activity */}
         <Card title={t('dashActivity')} icon={<Activity size={17} />}>
-          {activity.isLoading ? (
-            <CardSkeleton />
-          ) : activity.isError ? (
-            <ErrorBox onRetry={() => activity.refetch()} />
-          ) : !activity.data?.length ? (
-            <Empty text={t('dashNoActivity')} icon={Sparkles} />
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {activity.data.slice(0, 8).map((a, i) => {
-                // нормальные названия: перевод по коду награды, для неизвестных —
-                // человекочитаемый запасной вариант (prettyKey)
-                const key = `ach.${a.achievements_name}`
-                const raw = t(key)
-                const label = raw === key ? prettyKey(a.achievements_name) : raw
-                // COIN = «Топгемы», DIAMOND = «Топкоины» — словарь локализации оригинала
-                const isGems = a.point_types_name === 'COIN'
-                return (
-                  <div key={i} className="flex items-center gap-3 py-1">
-                    <span
-                      className="inline-flex items-center justify-center rounded-lg shrink-0"
-                      style={{ width: 30, height: 30, background: isGems ? 'var(--warning-soft)' : 'var(--accent-soft)' }}
-                      title={isGems ? t('achTopgems') : t('achTopcoins')}
-                    >
-                      {isGems
-                        ? <Gem size={16} style={{ color: 'var(--warning)' }} />
-                        : <Coins size={16} style={{ color: 'var(--accent)' }} />}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium truncate">{label}</div>
-                      <div className="text-xs text-muted">{a.date}</div>
-                    </div>
-                    <span className="tag tag--mark">+{a.current_point}</span>
-                  </div>
-                )
-              })}
-            </div>
-          )}
+          {activityBody}
         </Card>
       </div>
 
@@ -332,7 +450,7 @@ export default function DashboardPage() {
  * карточка автоматически переключается на расписание на завтра.
  * У сегодняшних пар три статуса: идёт сейчас (is-now), закончилась, впереди.
  */
-function LessonsCard({ tomorrow, lessons, showTomorrow, allFinished, tomorrowQuery, nowMinutes, t }) {
+function LessonsCard({ tomorrow, lessons, showTomorrow, allFinished, tomorrowQuery, nowMinutes, t, className = '' }) {
   const { locale } = useI18n()
 
   const mins = (hhmm) => {
@@ -394,6 +512,7 @@ function LessonsCard({ tomorrow, lessons, showTomorrow, allFinished, tomorrowQue
           <span className="tag tag--mark">{t('schedLessonsCount', { n: list.length })}</span>
         )
       }
+      className={className}
     >
       {/* почему включился режим «завтра»: пары закончились или сегодня занятий нет */}
       {showTomorrow && allFinished && (
@@ -440,7 +559,7 @@ function LeaderList({ list, t }) {
 }
 
 /** Карточка дедлайнов: «сдать сегодня / завтра» (данные из лёгкого запроса сайдбара) */
-function DeadlinesCard({ t }) {
+function DeadlinesCard({ t, hideOnEmpty = false, className = '' }) {
   const { user } = useAuth()
   const deadlines = useDeadlines(user?.current_group_id)
 
@@ -453,8 +572,11 @@ function DeadlinesCard({ t }) {
     ]
   }, [deadlines.data, t])
 
+  // Мобильная главная: пустую карточку не показываем вовсе (загрузка — показываем)
+  if (hideOnEmpty && !deadlines.isLoading && rows.length === 0) return null
+
   return (
-    <Card title={t('dashDeadlines')} icon={<AlarmClock size={17} />}>
+    <Card title={t('dashDeadlines')} icon={<AlarmClock size={17} />} className={className}>
       {deadlines.isLoading ? (
         <CardSkeleton />
       ) : rows.length === 0 ? (
@@ -480,7 +602,7 @@ function DeadlinesCard({ t }) {
 }
 
 /** Ручная оценка занятий (режим «по подтверждению» = список + кнопки) */
-function EvalPendingCard({ t }) {
+function EvalPendingCard({ t, hideOnEmpty = false, className = '' }) {
   const { locale } = useI18n()
   const queryClient = useQueryClient()
   const tags = useEvalTags()
@@ -506,6 +628,9 @@ function EvalPendingCard({ t }) {
 
   const list = Array.isArray(q.data) ? q.data.filter((l) => !done[l.key]) : []
 
+  // Мобильная главная: без занятий на оценку карточки нет (загрузка — есть)
+  if (hideOnEmpty && !q.isLoading && list.length === 0) return null
+
   const rateAll = async () => {
     setBulk(true)
     for (const l of list) {
@@ -528,6 +653,7 @@ function EvalPendingCard({ t }) {
           {t('dashEvalRateAll')}
         </button>
       ) : null}
+      className={className}
     >
       {q.isLoading ? (
         <CardSkeleton />

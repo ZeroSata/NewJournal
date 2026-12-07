@@ -57,14 +57,34 @@ function useNarrow(px = 600) {
   return narrow
 }
 
+/** Высота окна (для «отзывчивой» высоты графика: 220px…60vh) */
+function useViewportHeight() {
+  const [vh, setVh] = useState(() =>
+    typeof window !== 'undefined' ? window.innerHeight : 800
+  )
+  useEffect(() => {
+    const onResize = () => setVh(window.innerHeight)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return vh
+}
+
 /**
  * Базовый компонент графика.
  * @param {object} option опции ECharts
+ * @param {number|'responsive'} height пиксели ИЛИ 'responsive' —
+ *        высота подстраивается под экран: не меньше 220px и не больше 60vh
  * @param {{headers: string[], rows: Array<string[]>}} [table] данные для
  *        скрытой таблицы — скринридеры читают их вместо картинки
  */
 export function Chart({ option, height = 300, className = '', table }) {
   const { resolvedTheme } = useSettings()
+  const vh = useViewportHeight()
+  const h =
+    height === 'responsive'
+      ? Math.max(220, Math.min(Math.round(vh * 0.45), Math.round(vh * 0.6)))
+      : height
   const p = palette()
   const base = {
     backgroundColor: 'transparent',
@@ -79,27 +99,32 @@ export function Chart({ option, height = 300, className = '', table }) {
     },
   }
   return (
-    <div>
+    <div style={{ width: '100%', minWidth: 0 }}>
       <ReactEChartsCore
         echarts={echarts}
         key={resolvedTheme}
         option={{ ...base, ...option }}
         notMerge
         lazyUpdate
-        style={{ height, width: '100%' }}
+        style={{ height: h, width: '100%' }}
         className={className}
       />
+      {/* Таблица для скринридеров. ВАЖНО: именно обёртка .sr-only, а не класс
+          на самой <table> — у display:table ширина 1px не работает, таблица
+          распирается содержимым и даёт горизонтальную прокрутку на телефоне */}
       {table && (
-        <table className="sr-only">
-          <thead>
-            <tr>{table.headers.map((h, i) => <th key={i}>{h}</th>)}</tr>
-          </thead>
-          <tbody>
-            {table.rows.map((row, i) => (
-              <tr key={i}>{row.map((c, j) => <td key={j}>{c}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="sr-only">
+          <table>
+            <thead>
+              <tr>{table.headers.map((h, i) => <th key={i}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {table.rows.map((row, i) => (
+                <tr key={i}>{row.map((c, j) => <td key={j}>{c}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )
@@ -111,7 +136,7 @@ export function Chart({ option, height = 300, className = '', table }) {
  * (а не 0–5), показываются предыдущий месяц, средняя линия и значения
  * с двумя знаками в тултипе.
  */
-export function GpaTrendChart({ data }) {
+export function GpaTrendChart({ data, height = 280 }) {
   const p = palette()
   const values = data.map((d) => d.value).filter((v) => v != null)
   const prevValues = data.map((d) => d.previous).filter((v) => v != null)
@@ -156,7 +181,7 @@ export function GpaTrendChart({ data }) {
   }
   return (
     <Chart
-      height={280}
+      height={height}
       table={{
         headers: [data[0]?.label ? 'Месяц' : '', 'Средний балл', 'Предыдущий период'],
         rows: data.map((d) => [d.label, d.value ?? '—', d.previous ?? '—']),
@@ -169,7 +194,8 @@ export function GpaTrendChart({ data }) {
           type: 'category',
           data: data.map((d) => d.label),
           axisLine: { lineStyle: { color: p.border } },
-          axisLabel: { color: p.text },
+          // hideOverlap: на узком экране подписи не налезают друг на друга
+          axisLabel: { color: p.text, hideOverlap: true, fontSize: 10 },
         },
         yAxis: {
           type: 'value',
@@ -193,14 +219,14 @@ export function GpaTrendChart({ data }) {
  * Посещаемость по месяцам — ЛИНИЯ (по требованию: линия, а не столбики).
  * Ось Y подгоняется под реальный диапазон, у точек подписи и % в тултипе.
  */
-export function AttendanceTrendChart({ data }) {
+export function AttendanceTrendChart({ data, height = 280 }) {
   const p = palette()
   const values = data.map((d) => d.value).filter((v) => v != null)
   const avg = values.length ? values.reduce((s, v) => s + v, 0) / values.length : null
   const minV = values.length ? Math.max(0, Math.floor((Math.min(...values) - 5) / 5) * 5) : 0
   return (
     <Chart
-      height={280}
+      height={height}
       table={{
         headers: ['Месяц', 'Посещаемость'],
         rows: data.map((d) => [d.label, d.value != null ? `${d.value}%` : '—']),
@@ -211,7 +237,8 @@ export function AttendanceTrendChart({ data }) {
           data: data.map((d) => d.label),
           boundaryGap: false,
           axisLine: { lineStyle: { color: p.border } },
-          axisLabel: { color: p.text },
+          // hideOverlap: на узком экране подписи не налезают друг на друга
+          axisLabel: { color: p.text, hideOverlap: true, fontSize: 10 },
         },
         yAxis: {
           type: 'value',

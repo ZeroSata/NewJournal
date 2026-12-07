@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 import {
   Settings as SettingsIcon,
   Sun,
@@ -17,71 +16,12 @@ import { useSettings } from '../settings/SettingsContext'
 import { useI18n } from '../i18n/I18nContext'
 import { useAutoRate } from '../hooks/useAutoRate'
 import { useDeadlines } from '../hooks/useDeadlines'
-import { apiCounters, apiSignalCountUnread, apiHomeworkCounters, apiLibraryCounters } from '../api/endpoints'
-import { qk } from '../api/queryKeys'
+import { useNavBadges } from '../hooks/useNavBadges'
+import useMediaQuery from '../hooks/useMediaQuery'
 import { NAV_ITEMS, SETTINGS_NAV } from './navItems'
+import MobileNav from './MobileNav'
 import { daysUntil } from '../utils/format'
 import { NOTIFIED_KEY } from '../api/constants'
-
-/**
- * Счётчики для бейджей меню (ДЗ / Материалы / Обращения).
- * Один хук — сайдбар (обычный и выдвижной на мобильных) показывает одни и те же цифры.
- * Запросы дедуплицируются React Query, дублирующих обращений к API нет.
- */
-function useNavBadges() {
-  const { user } = useAuth()
-
-  const { data: counters } = useQuery({
-    queryKey: qk.pageCounters,
-    queryFn: () => apiCounters(0),
-    staleTime: 5 * 60 * 1000,
-    retry: 1,
-  })
-  const { data: hwCounters } = useQuery({
-    queryKey: qk.hwCounters,
-    queryFn: apiHomeworkCounters,
-    staleTime: 5 * 60 * 1000,
-    retry: 1,
-  })
-  const { data: libCounters } = useQuery({
-    queryKey: qk.libraryCounters,
-    queryFn: apiLibraryCounters,
-    staleTime: 15 * 60 * 1000,
-    retry: 0,
-  })
-  const { data: signalUnread } = useQuery({
-    queryKey: qk.signalUnread,
-    queryFn: apiSignalCountUnread,
-    staleTime: 5 * 60 * 1000,
-    retry: 1,
-  })
-  const { data: deadlines } = useDeadlines(user?.current_group_id)
-
-  const badge = (id) => {
-    if (id === 'homework') {
-      // новые ДЗ из общих счётчиков меню (type 100)
-      const item = Array.isArray(counters) ? counters.find((c) => c.counter_type === 100) : null
-      if (item?.counter > 0) return item.counter
-      // запасной вариант: текущие ДЗ из /count/homework (type 3)
-      const hw = Array.isArray(hwCounters) ? hwCounters.find((c) => c.counter_type === 3) : null
-      return hw?.counter > 0 ? hw.counter : null
-    }
-    if (id === 'materials') {
-      const item = Array.isArray(counters) ? counters.find((c) => c.counter_type === 400) : null
-      if (item?.counter > 0) return item.counter
-      // запасной вариант: сумма новых материалов из /count/library
-      const n = (Array.isArray(libCounters) ? libCounters : []).reduce((s, c) => s + (c.new_count || 0), 0)
-      return n > 0 ? n : null
-    }
-    if (id === 'signals') {
-      const n = Number(signalUnread?.counter)
-      return n > 0 ? n : null
-    }
-    return null
-  }
-
-  return { badge, dueToday: deadlines?.dueToday?.length || 0 }
-}
 
 /**
  * Сайдбар. На десктопе (≥ 921px) — постоянная колонка слева,
@@ -202,6 +142,13 @@ export default function Layout() {
   const { settings, setTheme, resolvedTheme } = useSettings()
   const { t } = useI18n()
 
+  // Мобильная навигация (Настройки → «Меню на телефоне»):
+  // «нижняя панель» (по умолчанию) — панель снизу + шторка «Ещё»;
+  // «выезжающее меню» — прежний гамбургер с сайдбаром слева.
+  // На десктопе (≥ 921px) оба режима не действуют: там постоянный сайдбар.
+  const isMobile = useMediaQuery('(max-width: 920px)')
+  const bottomNav = isMobile && settings.mobileNav !== 'drawer'
+
   // Блокируем прокрутку страницы под выдвижным меню (только мобильные)
   useEffect(() => {
     document.body.classList.toggle('menu-lock', menuOpen)
@@ -244,22 +191,24 @@ export default function Layout() {
     setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${bottomNav ? 'has-mnav' : ''}`}>
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="main-area">
-        {/* Топбар: слева гамбургер (3 полоски, только мобильные) — открывает сайдбар;
-            аватарки и надписи Journal в топбаре нет: название — в сайдбаре,
-            аватар — в сайдбаре/кабинете. Тема — для быстрого доступа. */}
+        {/* Топбар: гамбургер остаётся только в мобильном режиме «выезжающее меню»;
+            в режиме «нижняя панель» все разделы доступны снизу (5 кнопок + «Ещё»).
+            Тема и кошелёк — для быстрого доступа, как раньше. */}
         <header className="topbar">
-          <button
-            className="icon-btn topbar__burger"
-            onClick={() => setMenuOpen(true)}
-            title={t('menuOpen')}
-            aria-label={t('menuOpen')}
-            aria-expanded={menuOpen}
-          >
-            <Menu size={20} />
-          </button>
+          {!bottomNav && (
+            <button
+              className="icon-btn topbar__burger"
+              onClick={() => setMenuOpen(true)}
+              title={t('menuOpen')}
+              aria-label={t('menuOpen')}
+              aria-expanded={menuOpen}
+            >
+              <Menu size={20} />
+            </button>
+          )}
           <div className="flex-1" />
           <WalletChips />
           <button
@@ -278,6 +227,8 @@ export default function Layout() {
           </div>
         )}
       </div>
+      {/* Нижняя навигация — только в мобильном режиме «нижняя панель» */}
+      {bottomNav && <MobileNav />}
     </div>
   )
 }

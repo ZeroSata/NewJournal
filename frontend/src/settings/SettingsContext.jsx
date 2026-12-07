@@ -9,6 +9,7 @@ const DEFAULTS = {
   deadlineNotify: false, // Web Notifications о дедлайнах
   takeHwEnabled: false, // обмен ДЗ с другом: по умолчанию выключен, кнопки скрыты
   takeHwMode: 'modal', // 'modal' | 'compare' — как открывать обмен ДЗ с другом
+  mobileNav: 'bottom', // 'bottom' | 'drawer' — меню на телефоне: панель снизу или выезд слева
   hiddenNav: [],       // id пунктов сайдбара, скрытых пользователем
 }
 
@@ -72,6 +73,8 @@ export function SettingsProvider({ children }) {
       setDeadlineNotify: (deadlineNotify) => update({ deadlineNotify }),
       setTakeHwEnabled: (takeHwEnabled) => update({ takeHwEnabled }),
       setTakeHwMode: (takeHwMode) => update({ takeHwMode }),
+      // Меню на телефоне: 'bottom' (нижняя панель) | 'drawer' (выезд слева)
+      setMobileNav: (mobileNav) => update({ mobileNav: mobileNav === 'drawer' ? 'drawer' : 'bottom' }),
       // Показать/скрыть пункт меню сайдбара
       toggleNav: (id) =>
         setSettings((s) => {

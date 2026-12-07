@@ -5,7 +5,7 @@
 export const APPLICATION_KEY =
   import.meta.env.VITE_APPLICATION_KEY || '6a56a5df2667e65aab73ce76d1dd737f7d1faef9c52e8b8c55ac75f565d8e8a6'
 
-export const API_BASE = '/api/v2'
+export const API_BASE = import.meta.env.VITE_API_BASE || '/api/v2'
 
 // Типы материалов библиотеки (как в оригинальном API)
 export const LIBRARY_TYPES = {

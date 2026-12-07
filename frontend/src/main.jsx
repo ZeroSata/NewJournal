@@ -5,11 +5,13 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import { BrowserRouter } from 'react-router-dom'
 import './styles/global.css'
+import './styles/mobile.css' // мобильные стили (нижняя навигация, шторка) — после global.css
 import App from './App'
 import ErrorBoundary from './components/ErrorBoundary'
 import { AuthProvider } from './auth/AuthContext'
 import { SettingsProvider, useSettings } from './settings/SettingsContext'
 import { I18nProvider } from './i18n/I18nContext'
+import { Capacitor } from '@capacitor/core'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -48,10 +50,14 @@ function Providers() {
   )
 }
 
-// Service Worker — только в production-сборке
+// Service Worker — только в браузере production-сборки, не в APK
 function ServiceWorkerRegistration() {
   useEffect(() => {
-    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    if (
+      import.meta.env.PROD &&
+      !Capacitor.isNativePlatform() &&
+      'serviceWorker' in navigator
+    ) {
       navigator.serviceWorker.register('/sw.js').catch(() => { /* без PWA тоже работаем */ })
     }
   }, [])
