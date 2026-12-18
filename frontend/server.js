@@ -226,9 +226,24 @@ async function readBody(req) {
   return Buffer.concat(chunks)
 }
 
+const PAGES_ORIGIN = 'https://zerosata.github.io'
+
 async function handleApi(req, res, url) {
   if (!url.pathname.startsWith(PROXY_PREFIX)) return sendJson(res, 404, { message: 'Proxy: only /api/v2/* is allowed' })
-  if (!originOk(req)) return sendJson(res, 403, { message: 'Proxy: origin not allowed' })
+  res.setHeader('Vary', 'Origin')
+  if (req.headers.origin === PAGES_ORIGIN) {
+    res.setHeader('Access-Control-Allow-Origin', PAGES_ORIGIN)
+    if (req.method === 'OPTIONS') {
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, Accept-Language')
+      res.setHeader('Access-Control-Max-Age', '600')
+      res.statusCode = 204
+      return res.end()
+    }
+    if (!['GET', 'POST'].includes(req.method)) return sendJson(res, 405, { message: 'Method not allowed' })
+  } else if (!originOk(req)) {
+    return sendJson(res, 403, { message: 'Proxy: origin not allowed' })
+  }
 
   const ip = clientIp(req)
   const isLogin = H1_PATHS.some((x) => url.pathname.startsWith(x))
