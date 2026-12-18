@@ -58,7 +58,7 @@ function ServiceWorkerRegistration() {
       !Capacitor.isNativePlatform() &&
       'serviceWorker' in navigator
     ) {
-      navigator.serviceWorker.register('/sw.js').catch(() => { /* без PWA тоже работаем */ })
+      navigator.serviceWorker.register('/sw.js?v=2').catch(() => { /* без PWA тоже работаем */ })
     }
   }, [])
   return null

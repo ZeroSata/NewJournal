@@ -7,7 +7,36 @@
  *  - /api/* и любые кросс-доменные запросы (fs.top-academy.ru, s3) —
  *    ТОЛЬКО сеть: API-ответы не кешируем, чтобы не показывать чужие оценки.
  */
-const VERSION = 'journal-v1'
+const VERSION = 'journal-v2'
+// Filled by the production build. Only public, hashed JS modules are listed.
+const parts = {}
+
+async function downloadPart(hash, index) {
+  const url = '/assets/' + hash + '-' + index + '.bin'
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(6000) })
+      if (!res.ok || res.headers.get('content-type')?.includes('text/html')) throw Error(url)
+      return await res.arrayBuffer()
+    } catch (error) {
+      if (attempt) throw error
+    }
+  }
+}
+
+async function loadModule(req, { count, hash }) {
+  const cached = await caches.match(req)
+  if (cached) return cached
+  const buffers = await Promise.all(Array.from({ length: count }, (_, i) => downloadPart(hash, i)))
+  const blob = new Blob(buffers)
+  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+  const actual = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+  if (actual !== hash) throw Error('Invalid module')
+  const stream = blob.stream().pipeThrough(new DecompressionStream('gzip'))
+  const response = new Response(stream, { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } })
+  await caches.open(VERSION).then(cache => cache.put(req, response.clone())).catch(() => {})
+  return response
+}
 const PRECACHE = [
   '/',
   '/index.html',
@@ -42,6 +71,11 @@ self.addEventListener('fetch', (event) => {
 
   // API и внешние файловые сервисы — только сеть
   if (url.pathname.startsWith('/api/') || url.origin !== self.location.origin) return
+
+  if (parts[url.pathname] && req.destination === 'script' && self.DecompressionStream) {
+    event.respondWith(loadModule(req, parts[url.pathname]).catch(() => fetch(req)))
+    return
+  }
 
   // Навигация: сеть, при офлайне — кеш страницы
   if (req.mode === 'navigate') {

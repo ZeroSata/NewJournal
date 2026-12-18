@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import http2 from 'node:http2'
 import https from 'node:https'
 import os from 'node:os'
+import { smallDownloads } from './smallDownloads.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Прокси к API журнала.
@@ -216,7 +217,7 @@ const proxyPlugin = {
 }
 
 export default defineConfig({
-  plugins: [react(), proxyPlugin],
+  plugins: [react(), proxyPlugin, smallDownloads()],
   // По умолчанию слушаем только localhost: чтобы прокси был доступен в локальной
   // сети, запустите с --host и добавьте адрес в PROXY_EXTRA_HOSTS
   server: { port: 5173, host: 'localhost' },
