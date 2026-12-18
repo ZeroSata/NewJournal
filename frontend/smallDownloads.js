@@ -36,7 +36,7 @@ export function smallDownloads() {
         async function prepare() {
           const sw = navigator.serviceWorker
           if (!sw || !window.DecompressionStream) return
-          const registration = await sw.register('/sw.js?v=2')
+          const registration = await sw.register('/sw.js?v=3')
           const next = registration.installing || registration.waiting
           if (next && sw.controller && next.state !== 'activated') {
             await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -52,7 +52,7 @@ export function smallDownloads() {
         const timer = setTimeout(() => {
           if (root.childElementCount === 0) root.textContent = 'Загрузка затянулась. Обновите страницу.'
         }, 15000)
-        await Promise.race([prepare().catch(() => {}), new Promise(r => setTimeout(r, 4000))])
+        await Promise.race([prepare().catch(() => {}), new Promise(r => setTimeout(r, 15000))])
         try {
           await import('/${entry}')
         } catch {

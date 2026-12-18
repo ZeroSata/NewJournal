@@ -13,21 +13,27 @@ const parts = {}
 
 async function downloadPart(hash, index) {
   const url = '/assets/' + hash + '-' + index + '.bin'
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 6; attempt++) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(6000) })
+      const res = await fetch(url, { cache: attempt ? 'reload' : 'force-cache', signal: AbortSignal.timeout(8000) })
       if (!res.ok || res.headers.get('content-type')?.includes('text/html')) throw Error(url)
       return await res.arrayBuffer()
     } catch (error) {
-      if (attempt) throw error
+      if (attempt === 5) throw error
     }
   }
 }
 
 async function loadModule(req, { count, hash }) {
   const cached = await caches.match(req)
-  if (cached) return cached
-  const buffers = await Promise.all(Array.from({ length: count }, (_, i) => downloadPart(hash, i)))
+  if (cached && cached.headers.get("content-type")?.includes("javascript")) return cached
+  const buffers = []
+  // Limit in-flight data and keep completed parts while retrying the rest.
+  for (let i = 0; i < count; i += 2) {
+    buffers.push(...await Promise.all(
+      Array.from({ length: Math.min(2, count - i) }, (_, n) => downloadPart(hash, i + n))
+    ))
+  }
   const blob = new Blob(buffers)
   const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
   const actual = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
@@ -37,22 +43,9 @@ async function loadModule(req, { count, hash }) {
   await caches.open(VERSION).then(cache => cache.put(req, response.clone())).catch(() => {})
   return response
 }
-const PRECACHE = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/icon-192.png',
-  '/icon-512.png',
-]
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(VERSION)
-      .then((cache) => cache.addAll(PRECACHE))
-      .then(() => self.skipWaiting())
-  )
-})
+// Do not block activation on optional downloads over a stalled connection.
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()))
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
