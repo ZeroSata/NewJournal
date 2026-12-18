@@ -226,13 +226,13 @@ async function readBody(req) {
   return Buffer.concat(chunks)
 }
 
-const PAGES_ORIGIN = 'https://zerosata.github.io'
+const PAGES_ORIGINS = new Set(['https://zerosata.github.io', 'https://newjournal.ru'])
 
 async function handleApi(req, res, url) {
   if (!url.pathname.startsWith(PROXY_PREFIX)) return sendJson(res, 404, { message: 'Proxy: only /api/v2/* is allowed' })
   res.setHeader('Vary', 'Origin')
-  if (req.headers.origin === PAGES_ORIGIN) {
-    res.setHeader('Access-Control-Allow-Origin', PAGES_ORIGIN)
+  if (PAGES_ORIGINS.has(req.headers.origin)) {
+    res.setHeader('Access-Control-Allow-Origin', req.headers.origin)
     if (req.method === 'OPTIONS') {
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, Accept-Language')
