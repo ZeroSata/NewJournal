@@ -272,7 +272,6 @@ body.menu-lock { overflow: hidden; }
   border-radius: 12px;
   background: var(--accent-soft);
 }
-.hw-offer--warn { border-color: var(--warning); background: var(--warning-soft); }
 .hw-offer__text { font-size: 14px; font-weight: 600; line-height: 1.4; }
 .hw-fmt-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .hw-fmt-chip {

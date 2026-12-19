@@ -1,3 +1,4 @@
+import { homeworkAttachment } from '../utils/homeworkFiles'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -872,8 +873,8 @@ export function SubmitModal({ hw, retake = false, onClose, onDone }) {
   const { user } = useAuth()
   const isLab = hw?.workType === 1
   const [answer, setAnswer] = useState('')
-  const [file, setFile] = useState(null)
-  const [fileErr, setFileErr] = useState(null)
+  const [files, setFiles] = useState([])
+  const [sendStatus, setSendStatus] = useState(null)
   const [hours, setHours] = useState(1)
   const [minutes, setMinutes] = useState(0)
   const [mark, setMark] = useState(0)
@@ -901,22 +902,18 @@ export function SubmitModal({ hw, retake = false, onClose, onDone }) {
   const createMutation = useMutation({ mutationFn: apiSubmitHomework })
   const evalMutation = useMutation({ mutationFn: apiSaveHomeworkEvaluation })
 
-  const pickFile = (f) => {
+  const busy = Boolean(sendStatus) || makingFile
+  const addFiles = (selected) => {
+    if (!selected?.length || busy) return
+    const added = Array.from(selected)
     setError(null)
-    setFileErr(null)
-    if (!f) return
-    const ext = String(f.name).split('.').pop()?.toLowerCase()
-    if (HW_BAD_EXT.includes(ext)) {
-      setFileErr(t('hwBadExt'))
-      return
-    }
-    setFile(f)
+    setFiles((prev) => [...prev, ...added])
   }
 
   const onDrop = (e) => {
     e.preventDefault()
     setDragOver(false)
-    pickFile(e.dataTransfer?.files?.[0] || null)
+    addFiles(e.dataTransfer.files)
   }
 
   const toggleTag = (id) =>
@@ -972,26 +969,34 @@ export function SubmitModal({ hw, retake = false, onClose, onDone }) {
   }
 
   const textLen = answer.trim().length
-  const longText = textLen > HW_MAX_TEXT
-  const textBad = !textFile && textLen > 0 && textLen < HW_MIN_TEXT
-  // Правила отправки:
-  //  • файл из длинного текста создан → можно (в answerText уйдёт заглушка);
-  //  • выбран файл вручную → текст длиннее 500 отправить нельзя (сообщение у поля);
-  //  • без файла — прежние лимиты 5–500 символов.
-  const canSend = !fileErr && (
-    textFile ||
-    (file ? textLen <= HW_MAX_TEXT : textLen >= HW_MIN_TEXT && textLen <= HW_MAX_TEXT)
-  )
+  const longText = !textFile && textLen > HW_MAX_TEXT
+  const textBad = !textFile && !files.length && textLen > 0 && textLen < HW_MIN_TEXT
+  const attachments = textFile ? [textFile, ...files] : files
+  const needsZip = attachments.length > 1
+  const invalidType = (file) => HW_BAD_EXT.includes(file.name.split('.').pop().toLowerCase())
+  const canSend = !busy && !files.some(invalidType) &&
+    (textFile || (!longText && (files.length > 0 || textLen >= HW_MIN_TEXT)))
 
   const send = async () => {
+    if (!canSend) return
     setError(null)
+    setSendStatus(needsZip ? 'hwPacking' : 'hwSending')
+    let attachment
     try {
+      attachment = await homeworkAttachment(attachments)
+    } catch {
+      setError(t('hwZipFail'))
+      setSendStatus(null)
+      return
+    }
+    try {
+      setSendStatus('hwSending')
       const spentTime = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
       const created = await createMutation.mutateAsync({
         id: hw.id,
-        file: file || textFile || '',
+        file: attachment,
         // Для файла из длинного текста — заглушка вместо полного текста
-        answerText: textFile ? t('hwAnswerStub') : answer.trim(),
+        answerText: textFile ? t(needsZip ? 'hwZipAnswer' : 'hwAnswerStub', { name: textFile.name }) : answer.trim(),
         spentTime,
       })
       // Оценка ДЗ — вторым шагом (как в оригинале), только если что-то выбрано
@@ -1012,7 +1017,7 @@ export function SubmitModal({ hw, retake = false, onClose, onDone }) {
         }
       }
       // answer/hasFile — для оптимистичного обновления строки на странице сравнения
-      onDone({ ok: true, text: t('hwSubmitOk'), answer: answer.trim(), hasFile: Boolean(file || textFile) })
+      onDone({ ok: true, text: t('hwSubmitOk'), answer: answer.trim(), hasFile: Boolean(attachment) })
       onClose()
     } catch (e) {
       // Коды ошибок сервера — как в оригинале (HomeworkError):
@@ -1026,11 +1031,13 @@ export function SubmitModal({ hw, retake = false, onClose, onDone }) {
         code === 3003 ? 'hwErrUnableSave' :
         code === 3004 ? 'hwErrUnableUpload' : null
       setError(key ? t(key) : (e?.message || t('hwSubmitFail')))
+    } finally {
+      setSendStatus(null)
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" style={{ background: 'rgba(0,0,0,0.45)' }} onClick={busy ? undefined : onClose}>
       <div
         className="card modal-card w-full"
         style={{ maxWidth: 560 }}
@@ -1044,7 +1051,7 @@ export function SubmitModal({ hw, retake = false, onClose, onDone }) {
             {retake ? <RefreshCw size={18} /> : <FileUp size={18} />}
             {retake ? (isLab ? t('hwRetakeTitleLab') : t('hwRetakeTitle')) : t('hwSubmitTitle')}
           </h3>
-          <button className="icon-btn" onClick={onClose} aria-label={t('hwDecline')}>
+          <button className="icon-btn" disabled={busy} onClick={onClose} aria-label={t('hwDecline')}>
             <X size={16} />
           </button>
         </div>
@@ -1058,57 +1065,69 @@ export function SubmitModal({ hw, retake = false, onClose, onDone }) {
           </div>
         )}
 
-        <div className="modal-scroll flex flex-col gap-3">
-          {/* Файл: drag&drop + выбор по клику (скрыт, пока текст отправляется файлом) */}
-          {!textFile && (
-            <div>
-            {file ? (
-              <div className="dropzone is-file">
-                <FileUp size={18} style={{ color: 'var(--accent)' }} />
-                <span className="text-sm font-semibold truncate flex-1 min-w-0">{file.name}</span>
+        <div className="modal-scroll flex flex-col gap-3" inert={busy ? '' : undefined}>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              className={`dropzone ${dragOver ? 'is-drag' : ''}`}
+              onClick={() => fileRef.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={onDrop}
+            >
+              <CloudUpload size={24} />
+              <span className="text-sm font-semibold">{t('hwDropFile')}</span>
+              <span className="text-xs text-muted">{t('hwFileHint')}</span>
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              className="sr-only"
+              tabIndex={-1}
+              onChange={(e) => {
+                addFiles(e.target.files)
+                e.target.value = ''
+              }}
+              aria-label={t('hwDropFile')}
+            />
+            {files.map((file, index) => (
+              <div key={index} className="dropzone is-file">
+                <FileUp size={18} className="shrink-0 text-muted" />
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium truncate" title={file.name}>{file.name}</div>
+                  {invalidType(file) && (
+                    <div className="text-xs" role="alert" style={{ color: 'var(--danger)' }}>{t('hwBadExt')}</div>
+                  )}
+                </div>
                 <span className="text-xs text-muted shrink-0">{Math.ceil(file.size / 1024)} KB</span>
                 <button
                   type="button"
                   className="icon-btn !w-8 !h-8"
-                  onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = '' }}
+                  onClick={() => {
+                    setFiles((prev) => prev.filter((_, i) => i !== index))
+                    setError(null)
+                  }}
                   title={t('hwRemoveFile')}
-                  aria-label={t('hwRemoveFile')}
+                  aria-label={`${t('hwRemoveFile')} ${file.name}`}
                 >
                   <Trash2 size={14} />
                 </button>
               </div>
-            ) : (
-              <button
-                type="button"
-                className={`dropzone ${dragOver ? 'is-drag' : ''}`}
-                onClick={() => fileRef.current?.click()}
-                onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={onDrop}
-              >
-                <CloudUpload size={26} />
-                <span className="text-sm font-semibold">{t('hwDropFile')}</span>
-                <span className="text-xs text-muted">{t('hwFileHint')}</span>
-              </button>
+            ))}
+            {needsZip && (
+              <div className="text-xs font-medium text-muted" role="status">
+                {t('hwZipHint', { n: attachments.length })}
+              </div>
             )}
-            <input
-              ref={fileRef}
-              type="file"
-              className="sr-only"
-              tabIndex={-1}
-              onChange={(e) => pickFile(e.target.files?.[0] || null)}
-              aria-label={t('hwDropFile')}
-            />
-            {fileErr && <div className="text-xs mt-1 font-semibold" style={{ color: 'var(--danger)' }}>{fileErr}</div>}
-            </div>
-          )}
+          </div>
 
           {/* Текстовый ответ */}
           <div>
             <div className="flex items-center justify-between mb-1">
               <label htmlFor="hw-answer" className="text-sm text-muted">{t('hwAnswer')}</label>
               <span className={`text-xs ${longText ? 'font-bold' : 'text-muted'}`} style={longText ? { color: 'var(--danger)' } : undefined}>
-                {textLen} / {HW_MAX_TEXT}
+                {textFile ? t('hwTextFileChars', { n: textLen }) : `${textLen} / ${HW_MAX_TEXT}`}
               </span>
             </div>
 
@@ -1126,11 +1145,6 @@ export function SubmitModal({ hw, retake = false, onClose, onDone }) {
                 >
                   {t('hwRemoveTextFile')}
                 </button>
-              </div>
-            ) : file && longText ? (
-              /* Файл выбран вручную: превращать текст в файл нельзя */
-              <div className="hw-offer hw-offer--warn mb-2">
-                <span className="hw-offer__text">{t('hwFileTextConflict')}</span>
               </div>
             ) : longText && !offerHidden ? (
               /* Длинный текст: предложение отправить файлом (.docx / .md) */
@@ -1184,7 +1198,7 @@ export function SubmitModal({ hw, retake = false, onClose, onDone }) {
               rows={3}
               value={answer}
               placeholder={t('hwAnswerPh')}
-              disabled={!!textFile}
+              disabled={!!textFile || makingFile}
               onChange={onAnswerChange}
             />
             {textFile && (
@@ -1293,12 +1307,12 @@ export function SubmitModal({ hw, retake = false, onClose, onDone }) {
         </div>
 
         <div className="flex gap-2 justify-end pt-3 mt-1" style={{ borderTop: '1px solid var(--border)' }}>
-          <button className="btn btn--ghost" onClick={onClose}>
+          <button className="btn btn--ghost" disabled={busy} onClick={onClose}>
             {t('hwDecline')}
           </button>
-          <button className="btn btn--primary" disabled={!canSend || createMutation.isPending} onClick={send}>
+          <button className="btn btn--primary" disabled={!canSend} onClick={send}>
             <UploadCloud size={15} />
-            {createMutation.isPending ? t('hwSending') : t('hwSend')}
+            {t(sendStatus || 'hwSend')}
           </button>
         </div>
       </div>
