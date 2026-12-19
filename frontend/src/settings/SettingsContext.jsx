@@ -7,6 +7,7 @@ const DEFAULTS = {
   autoRateMode: 'off', // 'off' | 'auto' | 'confirm'
   autoRateMark: 5,     // какая оценка ставится (только 4–5 для авто)
   deadlineNotify: false, // Web Notifications о дедлайнах
+  compactHomework: false,
   takeHwEnabled: false, // обмен ДЗ с другом: по умолчанию выключен, кнопки скрыты
   takeHwMode: 'modal', // 'modal' | 'compare' — как открывать обмен ДЗ с другом
   mobileNav: 'bottom', // 'bottom' | 'drawer' — меню на телефоне: панель снизу или выезд слева

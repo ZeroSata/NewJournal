@@ -76,6 +76,7 @@ export default function HomeworkPage() {
   const { settings } = useSettings()
   const navigate = useNavigate()
   const groupId = user?.current_group_id
+  const layoutClass = settings.compactHomework ? 'hw-list' : 'hw-grid'
 
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('all') // all | hw | lab
@@ -373,17 +374,17 @@ export default function HomeworkPage() {
                   <span className="text-xs text-muted">{sec.list.length}</span>
                   <div className="flex-1" style={{ borderTop: '1px solid var(--border)' }} />
                 </div>
-                <div className="hw-grid">
+                <div className={layoutClass}>
                   {sec.list.map((it) => (
-                    <HwCard key={`${it.workType}-${it.id}`} it={it} t={t} fmtShort={fmtShort} />
+                    <HomeworkItem key={`${it.workType}-${it.id}`} it={it} t={t} fmtShort={fmtShort} />
                   ))}
                 </div>
               </div>
             ))
           ) : (
-            <div className="hw-grid">
+            <div className={layoutClass}>
               {sorted.map((it) => (
-                <HwCard key={`${it.workType}-${it.id}`} it={it} t={t} fmtShort={fmtShort} />
+                <HomeworkItem key={`${it.workType}-${it.id}`} it={it} t={t} fmtShort={fmtShort} />
               ))}
             </div>
           )}
@@ -467,10 +468,12 @@ function CollapseNote({ label, text, t, tone, icon }) {
  * обложка задания, предмет, тема, преподаватель, сроки, файлы,
  * текст ответа, комментарии преподавателя, статус и оценка.
  */
-function HwCard({ it, t, fmtShort }) {
+function HomeworkItem({ it, t, fmtShort }) {
   const queryClient = useQueryClient()
   const { settings } = useSettings()
   const navigate = useNavigate()
+  const compact = settings.compactHomework
+  const [expanded, setExpanded] = useState(false)
   const [submitOpen, setSubmitOpen] = useState(false)
   const [takeOpen, setTakeOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -577,227 +580,263 @@ function HwCard({ it, t, fmtShort }) {
   const taskComment = String(it.comment || '').trim()
   const myAnswer = String(hs?.stud_answer || '').trim()
 
+  const typeTag = <Tag kind={isLab ? 'lab' : 'hw'}>{isLab ? t('hwTagLab') : t('hwTagHw')}</Tag>
+  const statusTag = <Tag kind={meta.tag}>{t(meta.sectionKey)}</Tag>
+  const grade = mark != null && (
+    <span className="inline-flex items-center gap-1 text-xs">
+      <span className={compact ? 'sr-only' : undefined}>{t('hwMark')}:</span>
+      <MarkPill mark={mark} />
+      {hs?.auto_mark && <span className="text-muted">({t('hwAutoMark')})</span>}
+    </span>
+  )
+
   return (
     <div
-      className="card hw-card"
-      style={it.bucket === 'overdue' ? { borderColor: 'var(--danger-soft)' } : undefined}
+      className={compact ? 'hw-row' : 'card hw-card'}
+      style={!compact && it.bucket === 'overdue' ? { borderColor: 'var(--danger-soft)' } : undefined}
     >
-      {/* Обложка работы (как на оригинале) с запасным фоном под иконку типа */}
-      <div className="hw-card__cover">
-        {it.cover_image ? (
-          <img src={it.cover_image} alt="" loading="lazy" referrerPolicy="no-referrer" />
-        ) : (
-          <div className="hw-card__cover-fallback" style={{ color: isLab ? 'var(--accent)' : 'var(--info)' }}>
-            {isLab ? <FlaskConical size={30} /> : <ClipboardList size={30} />}
-          </div>
-        )}
-      </div>
-
-      <div className="hw-card__body">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Tag kind={isLab ? 'lab' : 'hw'}>{isLab ? t('hwTagLab') : t('hwTagHw')}</Tag>
-          <Tag kind={meta.tag}>{t(meta.sectionKey)}</Tag>
-          {mark != null && (
-            <span className="inline-flex items-center gap-1 text-xs">
-              {t('hwMark')}: <MarkPill mark={mark} />
-              {hs?.auto_mark && <span className="text-muted">({t('hwAutoMark')})</span>}
-            </span>
-          )}
-        </div>
-
-        <div className="text-xs text-muted truncate">{it.name_spec}</div>
-        <div className="font-semibold text-[15px] leading-snug">{it.theme}</div>
-
-        <div className="flex items-center gap-1.5 text-xs text-muted truncate">
-          <UserRound size={13} className="shrink-0" />
-          <span className="truncate">{it.fio_teach}</span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          {it.creation_time && (
-            <span className="text-muted inline-flex items-center gap-1">
-              <CalendarDays size={12} /> {t('hwIssued')}: {fmtShort(it.creation_time)}
-            </span>
-          )}
-          {it.overdue_time && (
-            <span
-              className="inline-flex items-center gap-1"
-              style={{ color: it.bucket === 'overdue' ? 'var(--danger)' : it.bucket === 'dueSoon' ? 'var(--warning)' : 'var(--text-muted)', fontWeight: 600 }}
-            >
-              <Clock size={12} /> {t('hwDeadline')}: {fmtShort(it.overdue_time)}
-              {deadlineInfo && <span className="font-normal">· {deadlineInfo}</span>}
-            </span>
-          )}
-          {hs && (
-            <span className="text-muted inline-flex items-center gap-1">
-              <CheckCircle2 size={12} /> {t('hwSentAt')}: {fmtShort(hs.creation_time)}
-            </span>
-          )}
-        </div>
-
-        {(it.file_path || hs?.file_path || teacherAttachPath) && (
-          <div className="flex flex-wrap gap-1.5">
-            {it.file_path && (
-              <a
-                className="hw-attach"
-                href={it.file_path}
-                target="_blank"
-                rel="noreferrer"
-                title={it.filename || t('hwAttachTask')}
-              >
-                <FileText size={13} className="shrink-0" />
-                <span className="truncate" style={{ maxWidth: 200 }}>{it.filename || t('hwAttachTask')}</span>
-                <FileDown size={13} className="shrink-0" />
-              </a>
+      {compact ? (
+        <button
+          type="button"
+          className="hw-row__summary"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {typeTag}
+          <span className="hw-row__title">
+            <span className="font-semibold">{it.theme || it.name_spec}</span>
+            {it.theme && <span className="text-xs text-muted">{it.name_spec}</span>}
+          </span>
+          <span className="hw-row__meta">
+            <span className="hw-row__status">{statusTag}{grade}</span>
+            {it.overdue_time && (
+              <span className="hw-row__date">
+                <Clock size={14} />{t('hwDeadline')} {fmtShort(it.overdue_time)}
+              </span>
             )}
-            {hs?.file_path && (
-              <a
-                className="hw-attach"
-                href={hs.file_path}
-                target="_blank"
-                rel="noreferrer"
-                title={hs.filename || t('hwAttachMy')}
-              >
-                <FileUp size={13} className="shrink-0" />
-                <span className="truncate" style={{ maxWidth: 200 }}>{hs.filename || t('hwAttachMy')}</span>
-                <ExternalLink size={13} className="shrink-0" />
-              </a>
-            )}
-            {teacherAttachPath && (
-              <a
-                className="hw-attach"
-                href={teacherAttachPath}
-                target="_blank"
-                rel="noreferrer"
-                title={teacherAttachName}
-              >
-                <MessageSquare size={13} className="shrink-0" />
-                <span className="truncate" style={{ maxWidth: 200 }}>{teacherAttachName}</span>
-                <ExternalLink size={13} className="shrink-0" />
-              </a>
-            )}
-          </div>
-        )}
-
-        {myAnswer && (
-          <div className="hw-note" title={myAnswer}>
-            <span className="hw-note__text"><b>{t('hwMyAnswer')}:</b> {myAnswer}</span>
-          </div>
-        )}
-        {/* Комментарий к заданию — по умолчанию свёрнут (до 3 строк),
-            длинный текст раскрывается кнопкой «Показать ещё» */}
-        {taskComment && <CollapseNote label={t('hwTaskComment')} text={taskComment} t={t} />}
-        {/* Комментарий преподавателя к выполненной работе (текст + вложение) */}
-        {teacherComment && (
-          <CollapseNote
-            label={t('hwTeacherComment')}
-            text={teacherComment}
-            t={t}
-            tone="teacher"
-            icon={<MessageSquare size={13} className="shrink-0" style={{ color: 'var(--accent)', marginTop: 2 }} />}
-          />
-        )}
-        {isAutoOverdue && (
-          <div className="hw-note" style={{ borderColor: 'var(--danger-soft)' }}>
-            <TriangleAlert size={13} className="shrink-0" style={{ color: 'var(--danger)', marginTop: 2 }} />
-            <span className="hw-note__text">
-              <b>{t('hwMark')}: 1</b> — {t('hwAutoMarkExpired')}
-            </span>
-          </div>
-        )}
-        {isDeleted && (
-          <div className="hw-note" style={{ borderColor: 'var(--danger-soft)' }}>
-            <TriangleAlert size={13} className="shrink-0" style={{ color: 'var(--danger)', marginTop: 2 }} />
-            <span className="hw-note__text">{t('hwRedoHint')}</span>
-          </div>
-        )}
-        {/* Сдано позже дедлайна — как в оригинале («Done late»); пересдача такой работе недоступна */}
-        {isLateSubmit && mark != null && (
-          <div className="hw-note">
-            <Clock size={13} className="shrink-0" style={{ color: 'var(--warning)', marginTop: 2 }} />
-            <span className="hw-note__text">{t('hwDoneLate')}</span>
-          </div>
-        )}
-        {/* Слишком старая просрочка (более 200 дней) — сервер её всё равно не примет */}
-        {expiredTooLong && (isAutoOverdue || !hs) && (
-          <div className="hw-note" style={{ borderColor: 'var(--danger-soft)' }}>
-            <TriangleAlert size={13} className="shrink-0" style={{ color: 'var(--danger)', marginTop: 2 }} />
-            <span className="hw-note__text">{t('hwTooOldSubmit')}</span>
-          </div>
-        )}
-
-        {msg && (
-          <div className={`error-box mt-1 !text-xs`} style={msg.ok ? { background: 'var(--success-soft)', color: 'var(--success)' } : undefined}>
-            {msg.text}
-          </div>
-        )}
-
-        {confirmDelete && (
-          <div className="flex flex-wrap items-center gap-2 text-xs" style={{ background: 'var(--danger-soft)', borderRadius: 10, padding: '8px 12px' }}>
-            <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{t('hwDeleteConfirm')}</span>
-            <button className="btn btn--primary !py-1.5 !px-3 text-xs" disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate()}>
-              {deleteMutation.isPending ? t('hwSending') : t('hwDelete')}
-            </button>
-            <button className="btn btn--ghost !py-1.5 !px-3 text-xs" onClick={() => setConfirmDelete(false)}>
-              {t('cancel')}
-            </button>
-          </div>
-        )}
-
-        {/* «Взять у друга» + быстрое скачивание файла друга. Кнопки скрыты,
-            пока обмен ДЗ не включён в настройках (по умолчанию выключен). */}
-        {(() => {
-          const takeBtn = settings.takeHwEnabled && (
-            <button className="btn btn--ghost !py-2 !px-3 text-xs" onClick={openTake} title={t('takeHwBtn')}>
-              <Users size={14} />
-              {t('takeHwBtn')}
-            </button>
-          )
-          const dlBtn = settings.takeHwEnabled && (
-            <button
-              className="btn btn--ghost !py-2 !px-3 text-xs"
-              onClick={quickDownload}
-              disabled={dlBusy}
-              title={t('takeHwQuickDlHint')}
-            >
-              <FileDown size={14} />
-              {dlBusy ? '…' : t('takeHwQuickDl')}
-            </button>
-          )
-          return (canSubmit || canRetake || canDelete) ? (
-            <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">
-              {canSubmit && (
-                <button className="btn btn--primary !py-2 !px-3 text-xs" onClick={() => setSubmitOpen(true)} title={t('hwSubmit')}>
-                  <UploadCloud size={14} />
-                  {t('hwSubmit')}
-                </button>
-              )}
-              {/* «Запрос на пересдачу» (оригинальная кнопка request_resit):
-                  открывает то же окно сдачи, сервер списывает −2 топгема */}
-              {canRetake && (
-                <button className="btn btn--primary !py-2 !px-3 text-xs" onClick={() => setSubmitOpen(true)} title={t('hwRetake')}>
-                  <RefreshCw size={14} />
-                  {t('hwRetake')}
-                  <span className="hw-retake-price">−2 <Gem size={11} /></span>
-                </button>
-              )}
-              {canDelete && (
-                <button className="btn btn--ghost !py-2 !px-3 text-xs" onClick={() => setConfirmDelete(true)} title={t('hwDelete')}>
-                  <Trash2 size={14} />
-                  {t('hwDelete')}
-                </button>
-              )}
-              {dlBtn}
-              {takeBtn}
+          </span>
+          {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+        </button>
+      ) : (
+        <div className="hw-card__cover">
+          {it.cover_image ? (
+            <img src={it.cover_image} alt="" loading="lazy" referrerPolicy="no-referrer" />
+          ) : (
+            <div className="hw-card__cover-fallback" style={{ color: isLab ? 'var(--accent)' : 'var(--info)' }}>
+              {isLab ? <FlaskConical size={30} /> : <ClipboardList size={30} />}
             </div>
-          ) : (takeBtn || dlBtn) ? (
-            <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">
-              {dlBtn}
-              {takeBtn}
+          )}
+        </div>
+      )}
+      {(!compact || expanded) && (
+        <div className="hw-card__body">
+          {!compact && (
+            <>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {typeTag}
+                {statusTag}
+                {grade}
+              </div>
+              <div className="text-xs text-muted truncate">{it.name_spec}</div>
+              <div className="font-semibold text-[15px] leading-snug">{it.theme}</div>
+            </>
+          )}
+          <div className="flex items-center gap-1.5 text-xs text-muted truncate">
+            <UserRound size={13} className="shrink-0" />
+            <span className="truncate">{it.fio_teach}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            {it.creation_time && (
+              <span className="text-muted inline-flex items-center gap-1">
+                <CalendarDays size={12} /> {t('hwIssued')}: {fmtShort(it.creation_time)}
+              </span>
+            )}
+            {it.overdue_time && (!compact || deadlineInfo) && (
+              <span
+                className="inline-flex items-center gap-1"
+                style={{ color: it.bucket === 'overdue' ? 'var(--danger)' : it.bucket === 'dueSoon' ? 'var(--warning)' : 'var(--text-muted)', fontWeight: 600 }}
+              >
+                <Clock size={12} />
+                {compact ? deadlineInfo : (
+                  <>
+                    {t('hwDeadline')}: {fmtShort(it.overdue_time)}
+                    {deadlineInfo && <span className="font-normal">· {deadlineInfo}</span>}
+                  </>
+                )}
+              </span>
+            )}
+            {hs && (
+              <span className="text-muted inline-flex items-center gap-1">
+                <CheckCircle2 size={12} /> {t('hwSentAt')}: {fmtShort(hs.creation_time)}
+              </span>
+            )}
+          </div>
+
+          {(it.file_path || hs?.file_path || teacherAttachPath) && (
+            <div className="flex flex-wrap gap-1.5">
+              {it.file_path && (
+                <a
+                  className="hw-attach"
+                  href={it.file_path}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={it.filename || t('hwAttachTask')}
+                >
+                  <FileText size={13} className="shrink-0" />
+                  <span className="truncate" style={{ maxWidth: 200 }}>{it.filename || t('hwAttachTask')}</span>
+                  <FileDown size={13} className="shrink-0" />
+                </a>
+              )}
+              {hs?.file_path && (
+                <a
+                  className="hw-attach"
+                  href={hs.file_path}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={hs.filename || t('hwAttachMy')}
+                >
+                  <FileUp size={13} className="shrink-0" />
+                  <span className="truncate" style={{ maxWidth: 200 }}>{hs.filename || t('hwAttachMy')}</span>
+                  <ExternalLink size={13} className="shrink-0" />
+                </a>
+              )}
+              {teacherAttachPath && (
+                <a
+                  className="hw-attach"
+                  href={teacherAttachPath}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={teacherAttachName}
+                >
+                  <MessageSquare size={13} className="shrink-0" />
+                  <span className="truncate" style={{ maxWidth: 200 }}>{teacherAttachName}</span>
+                  <ExternalLink size={13} className="shrink-0" />
+                </a>
+              )}
             </div>
-          ) : null
-        })()}
-      </div>
+          )}
+
+          {myAnswer && (
+            <div className="hw-note" title={myAnswer}>
+              <span className="hw-note__text"><b>{t('hwMyAnswer')}:</b> {myAnswer}</span>
+            </div>
+          )}
+          {/* Комментарий к заданию — по умолчанию свёрнут (до 3 строк),
+              длинный текст раскрывается кнопкой «Показать ещё» */}
+          {taskComment && <CollapseNote label={t('hwTaskComment')} text={taskComment} t={t} />}
+          {/* Комментарий преподавателя к выполненной работе (текст + вложение) */}
+          {teacherComment && (
+            <CollapseNote
+              label={t('hwTeacherComment')}
+              text={teacherComment}
+              t={t}
+              tone="teacher"
+              icon={<MessageSquare size={13} className="shrink-0" style={{ color: 'var(--accent)', marginTop: 2 }} />}
+            />
+          )}
+          {isAutoOverdue && (
+            <div className="hw-note" style={{ borderColor: 'var(--danger-soft)' }}>
+              <TriangleAlert size={13} className="shrink-0" style={{ color: 'var(--danger)', marginTop: 2 }} />
+              <span className="hw-note__text">
+                <b>{t('hwMark')}: 1</b> — {t('hwAutoMarkExpired')}
+              </span>
+            </div>
+          )}
+          {isDeleted && (
+            <div className="hw-note" style={{ borderColor: 'var(--danger-soft)' }}>
+              <TriangleAlert size={13} className="shrink-0" style={{ color: 'var(--danger)', marginTop: 2 }} />
+              <span className="hw-note__text">{t('hwRedoHint')}</span>
+            </div>
+          )}
+          {/* Сдано позже дедлайна — как в оригинале («Done late»); пересдача такой работе недоступна */}
+          {isLateSubmit && mark != null && (
+            <div className="hw-note">
+              <Clock size={13} className="shrink-0" style={{ color: 'var(--warning)', marginTop: 2 }} />
+              <span className="hw-note__text">{t('hwDoneLate')}</span>
+            </div>
+          )}
+          {/* Слишком старая просрочка (более 200 дней) — сервер её всё равно не примет */}
+          {expiredTooLong && (isAutoOverdue || !hs) && (
+            <div className="hw-note" style={{ borderColor: 'var(--danger-soft)' }}>
+              <TriangleAlert size={13} className="shrink-0" style={{ color: 'var(--danger)', marginTop: 2 }} />
+              <span className="hw-note__text">{t('hwTooOldSubmit')}</span>
+            </div>
+          )}
+
+          {msg && (
+            <div className={`error-box mt-1 !text-xs`} style={msg.ok ? { background: 'var(--success-soft)', color: 'var(--success)' } : undefined}>
+              {msg.text}
+            </div>
+          )}
+
+          {confirmDelete && (
+            <div className="flex flex-wrap items-center gap-2 text-xs" style={{ background: 'var(--danger-soft)', borderRadius: 10, padding: '8px 12px' }}>
+              <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{t('hwDeleteConfirm')}</span>
+              <button className="btn btn--primary !py-1.5 !px-3 text-xs" disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate()}>
+                {deleteMutation.isPending ? t('hwSending') : t('hwDelete')}
+              </button>
+              <button className="btn btn--ghost !py-1.5 !px-3 text-xs" onClick={() => setConfirmDelete(false)}>
+                {t('cancel')}
+              </button>
+            </div>
+          )}
+
+          {/* «Взять у друга» + быстрое скачивание файла друга. Кнопки скрыты,
+              пока обмен ДЗ не включён в настройках (по умолчанию выключен). */}
+          {(() => {
+            const takeBtn = settings.takeHwEnabled && (
+              <button className="btn btn--ghost !py-2 !px-3 text-xs" onClick={openTake} title={t('takeHwBtn')}>
+                <Users size={14} />
+                {t('takeHwBtn')}
+              </button>
+            )
+            const dlBtn = settings.takeHwEnabled && (
+              <button
+                className="btn btn--ghost !py-2 !px-3 text-xs"
+                onClick={quickDownload}
+                disabled={dlBusy}
+                title={t('takeHwQuickDlHint')}
+              >
+                <FileDown size={14} />
+                {dlBusy ? '…' : t('takeHwQuickDl')}
+              </button>
+            )
+            return (canSubmit || canRetake || canDelete) ? (
+              <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">
+                {canSubmit && (
+                  <button className="btn btn--primary !py-2 !px-3 text-xs" onClick={() => setSubmitOpen(true)} title={t('hwSubmit')}>
+                    <UploadCloud size={14} />
+                    {t('hwSubmit')}
+                  </button>
+                )}
+                {/* «Запрос на пересдачу» (оригинальная кнопка request_resit):
+                    открывает то же окно сдачи, сервер списывает −2 топгема */}
+                {canRetake && (
+                  <button className="btn btn--primary !py-2 !px-3 text-xs" onClick={() => setSubmitOpen(true)} title={t('hwRetake')}>
+                    <RefreshCw size={14} />
+                    {t('hwRetake')}
+                    <span className="hw-retake-price">−2 <Gem size={11} /></span>
+                  </button>
+                )}
+                {canDelete && (
+                  <button className="btn btn--ghost !py-2 !px-3 text-xs" onClick={() => setConfirmDelete(true)} title={t('hwDelete')}>
+                    <Trash2 size={14} />
+                    {t('hwDelete')}
+                  </button>
+                )}
+                {dlBtn}
+                {takeBtn}
+              </div>
+            ) : (takeBtn || dlBtn) ? (
+              <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">
+                {dlBtn}
+                {takeBtn}
+              </div>
+            ) : null
+          })()}
+        </div>
+      )}
 
       {submitOpen && (
         <SubmitModal

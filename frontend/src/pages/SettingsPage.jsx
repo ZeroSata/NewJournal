@@ -270,7 +270,7 @@ function GroupSwitcher() {
 
 export default function SettingsPage() {
   const { t } = useI18n()
-  const { settings, setTheme, setLang, setAutoRateMode, setAutoRateMark, setDeadlineNotify, setTakeHwEnabled, setTakeHwMode, setMobileNav } = useSettings()
+  const { settings, update, setTheme, setLang, setAutoRateMode, setAutoRateMark, setDeadlineNotify, setTakeHwEnabled, setTakeHwMode, setMobileNav } = useSettings()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [, force] = useState(0)
@@ -389,6 +389,17 @@ export default function SettingsPage() {
                 {t('setLangEn')}
               </button>
             </div>
+          </div>
+          <div className="flex items-center justify-between gap-4 mt-4 pt-4" style={{ borderTop: '1px solid var(--border)' }}>
+            <div>
+              <div className="text-sm font-semibold">{t('setCompactHomework')}</div>
+              <p className="text-xs text-muted mt-1">{t('setCompactHomeworkHint')}</p>
+            </div>
+            <Switch
+              on={settings.compactHomework}
+              onChange={(compactHomework) => update({ compactHomework })}
+              label={t('setCompactHomework')}
+            />
           </div>
         </Card>
 
