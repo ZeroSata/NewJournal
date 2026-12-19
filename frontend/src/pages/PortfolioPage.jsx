@@ -27,13 +27,13 @@ export default function PortfolioPage() {
         ) : works.length === 0 ? (
           <Empty text={t('portEmpty')} icon={Briefcase} />
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="lesson-list">
             {works.map((w, i) => (
               <div key={w.id ?? i} className="lesson-row">
                 <div className="lesson-row__num">{i + 1}</div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-sm truncate">{w.theme || w.name || `#${w.id}`}</div>
-                  <div className="text-xs text-muted truncate">
+                  <div className="font-semibold text-sm break-words">{w.theme || w.name || `#${w.id}`}</div>
+                  <div className="text-xs text-muted break-words">
                     {[w.spec_name, w.date ? fmtShort(w.date) : null].filter(Boolean).join(' · ')}
                   </div>
                 </div>
@@ -56,7 +56,7 @@ export default function PortfolioPage() {
         ) : hist.length === 0 ? (
           <Empty text={t('portHistoryEmpty')} icon={History} />
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="lesson-list">
             {hist.map((h, i) => (
               <div key={h.id ?? i} className="lesson-row">
                 <div className="min-w-0 flex-1">

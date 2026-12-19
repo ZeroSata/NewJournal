@@ -151,8 +151,8 @@ export function GpaTrendChart({ data, height = 280 }) {
       data: data.map((d) => d.value),
       smooth: false,
       symbol: 'circle',
-      symbolSize: 8,
-      lineStyle: { width: 3, color: p.accent },
+      symbolSize: 6,
+      lineStyle: { width: 2, color: p.accent },
       itemStyle: { color: p.accent },
       connectNulls: true,
     },
@@ -195,15 +195,15 @@ export function GpaTrendChart({ data, height = 280 }) {
           data: data.map((d) => d.label),
           axisLine: { lineStyle: { color: p.border } },
           // hideOverlap: на узком экране подписи не налезают друг на друга
-          axisLabel: { color: p.text, hideOverlap: true, fontSize: 10 },
+          axisLabel: { color: p.muted, hideOverlap: true, fontSize: 11 },
         },
         yAxis: {
           type: 'value',
           min: minV,
           max: 5,
           interval: 5 - minV <= 1 ? 0.25 : 0.5,
-          splitLine: { lineStyle: { color: p.border } },
-          axisLabel: { color: p.text, formatter: (v) => (Number.isInteger(v) ? v : v.toFixed(2).replace(/0$/, '')) },
+          splitLine: { lineStyle: { color: p.border, type: 'dashed' } },
+          axisLabel: { color: p.muted, formatter: (v) => (Number.isInteger(v) ? v : v.toFixed(2).replace(/0$/, '')) },
         },
         series,
         tooltip: {
@@ -238,15 +238,15 @@ export function AttendanceTrendChart({ data, height = 280 }) {
           boundaryGap: false,
           axisLine: { lineStyle: { color: p.border } },
           // hideOverlap: на узком экране подписи не налезают друг на друга
-          axisLabel: { color: p.text, hideOverlap: true, fontSize: 10 },
+          axisLabel: { color: p.muted, hideOverlap: true, fontSize: 11 },
         },
         yAxis: {
           type: 'value',
           min: minV,
           max: 100,
           interval: 10,
-          splitLine: { lineStyle: { color: p.border } },
-          axisLabel: { color: p.text, formatter: '{value}%' },
+          splitLine: { lineStyle: { color: p.border, type: 'dashed' } },
+          axisLabel: { color: p.muted, formatter: '{value}%' },
         },
         series: [
           {
@@ -255,22 +255,13 @@ export function AttendanceTrendChart({ data, height = 280 }) {
             data,
             smooth: false,
             symbol: 'circle',
-            symbolSize: 8,
+            symbolSize: 6,
             // страховка: даже если в данных останется пустой месяц,
             // линия не будет разорвана
             connectNulls: true,
-            lineStyle: { width: 3, color: p.success },
+            lineStyle: { width: 2, color: p.success },
             itemStyle: { color: p.success },
             label: { show: true, position: 'top', distance: 7, color: p.text, fontSize: 10, formatter: ({ value }) => (value != null ? `${value}%` : '') },
-            areaStyle: {
-              color: {
-                type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-                colorStops: [
-                  { offset: 0, color: p.success + '44' },
-                  { offset: 1, color: p.success + '00' },
-                ],
-              },
-            },
             markLine: avg != null
               ? {
                   silent: true,

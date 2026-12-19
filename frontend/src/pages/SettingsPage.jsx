@@ -527,12 +527,12 @@ export default function SettingsPage() {
               <div className="text-sm font-semibold mb-1">{t('setNotif')}</div>
               <div className="text-xs text-muted max-w-[460px]">{t('setNotifDesc')}</div>
               {settings.deadlineNotify && (
-                <div className="text-xs mt-2 font-bold" style={{ color: 'var(--success)' }}>
+                <div className="text-xs mt-2 font-semibold" style={{ color: 'var(--success)' }}>
                   {t('setNotifGranted')}
                 </div>
               )}
               {notifBlocked && (
-                <div className="text-xs mt-2 font-bold" style={{ color: 'var(--danger)' }}>
+                <div className="text-xs mt-2 font-semibold" style={{ color: 'var(--danger)' }}>
                   {t('setNotifBlocked')}
                 </div>
               )}
@@ -547,12 +547,12 @@ export default function SettingsPage() {
 
         {/* Аккаунт: профиль, смена группы, смена пароля, выход */}
         <Card title={t('setAccount')} icon={<User size={17} />}>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             {user?.photo && (
               <img className="sidebar__avatar !w-14 !h-14" src={user.photo} alt="" referrerPolicy="no-referrer" />
             )}
-            <div className="flex-1 min-w-0">
-              <div className="font-bold">{user?.full_name}</div>
+            <div className="flex-1 min-w-0 break-words">
+              <div className="font-semibold">{user?.full_name}</div>
               <div className="text-sm text-muted">
                 {t('setGroup')}: {user?.group_name} · {t('setStream')}: {user?.stream_name}
               </div>

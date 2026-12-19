@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, ExternalLink, FileDown, SearchX, ImageOff } from 'lucide-react'
+import { BookOpen, ExternalLink, FileDown, SearchX, ImageOff, TriangleAlert } from 'lucide-react'
 import { apiLibraryList, apiGroupHistory, apiMarkMaterialUsed } from '../api/endpoints'
 import { LIBRARY_TYPES } from '../api/constants'
 import { useI18n } from '../i18n/I18nContext'
@@ -105,11 +105,11 @@ export default function MaterialsPage() {
       <h1 className="page__title">{t('matTitle')}</h1>
       <p className="page__subtitle">{t('matSubtitle')}</p>
 
-      <div className="card mb-4">
+      <div className="card mb-4 filters">
         <div className="flex flex-col gap-3">
           <SearchInput value={search} onChange={setSearch} placeholder={t('matSearch')} />
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted font-semibold uppercase tracking-wide mr-1">{t('matTypeAll')}</span>
+            <span className="filter-label">{t('matTypeAll')}</span>
             <Chip active={typeFilter === 0} onClick={() => setTypeFilter(0)}>
               {t('all')} · {materials.length}
             </Chip>
@@ -121,7 +121,7 @@ export default function MaterialsPage() {
           </div>
           {subjects.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted font-semibold uppercase tracking-wide mr-1">{t('hwSubject')}</span>
+              <span className="filter-label">{t('hwSubject')}</span>
               <select className="field !w-auto !py-1.5 text-sm" value={subject} onChange={(e) => setSubject(e.target.value)}>
                 <option value="all">{t('matSubjectAll')}</option>
                 {subjects.map((s) => (
@@ -145,7 +145,7 @@ export default function MaterialsPage() {
         </div>
       ) : (
         <div
-          className="grid gap-3"
+          className="grid gap-4"
           style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }}
         >
           {filtered.map((m) => {
@@ -180,7 +180,7 @@ export default function MaterialsPage() {
                     <Tag kind={m.material_type === 3 ? 'lab' : 'hw'}>{typeLabel}</Tag>
                     {m.is_new_material ? <Tag kind="new">{t('matNew')}</Tag> : null}
                     {m.accessibility?.response_code && m.accessibility.response_code >= 400 ? (
-                      <span className="text-xs" style={{ color: 'var(--warning)' }}>⚠ {t('matLinkDead')}</span>
+                      <span className="inline-flex items-center gap-1 text-xs" style={{ color: 'var(--warning)' }}><TriangleAlert size={14} /> {t('matLinkDead')}</span>
                     ) : null}
                   </div>
                   <div className="font-semibold text-sm leading-snug">{m.theme}</div>
@@ -191,7 +191,7 @@ export default function MaterialsPage() {
                   {m.description && (
                     <div className="text-xs text-muted line-clamp-2">{m.description}</div>
                   )}
-                  <div className="flex gap-2 mt-auto pt-2">
+                  <div className="flex flex-wrap gap-2 mt-auto pt-2">
                     {link && (
                       <button
                         className="btn btn--primary !py-2 !px-3 text-sm flex-1"

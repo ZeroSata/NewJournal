@@ -177,7 +177,7 @@ function Row({ row, highlight, onSubmitRow, t, fmtShort }) {
       {answerOpen && friendAnswer && (
         <div className="cmp-answer">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
               {t('takeHwFriendAnswer')}
             </span>
             <button type="button" className="btn btn--ghost !py-1 !px-2 text-xs" onClick={copyAnswer} title={t('takeHwCopy')}>
@@ -392,7 +392,7 @@ export default function HwComparePage() {
       </div>
       <p className="page__subtitle">{t('cmpSubtitle')}</p>
 
-      <div className="card mb-4">
+      <div className="card mb-4 filters">
         <FriendAuthPanel compact onChanged={load} />
         {guest && (
           <div className="flex flex-wrap items-center gap-2 mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
@@ -440,7 +440,7 @@ export default function HwComparePage() {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className="text-xs text-muted font-semibold uppercase tracking-wide mr-1">{t('cmpShow')}</span>
+            <span className="filter-label">{t('cmpShow')}</span>
             <button
               className={`chip ${onlyMissing ? 'is-active' : ''}`}
               onClick={() => setOnlyMissing(true)}

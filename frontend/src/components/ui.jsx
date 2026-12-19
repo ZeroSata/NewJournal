@@ -6,7 +6,7 @@ export function Card({ title, icon, children, className = '', actions = null }) 
   return (
     <div className={`card ${className}`}>
       {(title || actions) && (
-        <div className="flex items-center justify-between mb-3">
+        <div className="card__header">
           <h3 className="card__title !mb-0">
             {icon}
             {title}
@@ -95,17 +95,10 @@ export function CardSkeleton({ rows = 3, withTitle = false }) {
   )
 }
 
-export function StatCard({ icon, tone, value, label, delta }) {
-  const tones = {
-    accent: 'var(--accent-soft)',
-    success: 'var(--success-soft)',
-    warning: 'var(--warning-soft)',
-    danger: 'var(--danger-soft)',
-    info: 'var(--info-soft)',
-  }
+export function StatCard({ icon, value, label, delta }) {
   return (
     <div className="card stat-card">
-      <div className="stat-card__icon" style={{ background: tones[tone] || tones.accent }}>
+      <div className="stat-card__icon">
         {icon}
       </div>
       <div className="stat-card__value">{value}</div>

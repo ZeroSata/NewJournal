@@ -291,7 +291,7 @@ export default function HomeworkPage() {
       )}
 
       {/* Панель фильтров */}
-      <div className="card mb-4">
+      <div className="card mb-4 filters">
         <div className="flex flex-col gap-3">
           <SearchInput value={search} onChange={setSearch} placeholder={t('hwSearch')} />
           {search && (hwQuery.hasNextPage || labQuery.hasNextPage || delHwQuery.hasNextPage || delLabQuery.hasNextPage) && (
@@ -299,7 +299,7 @@ export default function HomeworkPage() {
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted font-semibold uppercase tracking-wide mr-1">{t('hwType')}</span>
+            <span className="filter-label">{t('hwType')}</span>
             <Chip active={typeFilter === 'all'} onClick={() => setTypeFilter('all')}>{t('hwTypeAll')}</Chip>
             <Chip active={typeFilter === 'hw'} onClick={() => setTypeFilter('hw')}>
               <ClipboardList size={13} /> {t('hwTypeHw')}
@@ -310,7 +310,7 @@ export default function HomeworkPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted font-semibold uppercase tracking-wide mr-1">{t('hwStatus')}</span>
+            <span className="filter-label">{t('hwStatus')}</span>
             <Chip active={statusFilter === 'all'} onClick={() => setStatusFilter('all')}>{t('hwStatusAll')}</Chip>
             <Chip active={statusFilter === 'current'} onClick={() => setStatusFilter('current')}>{t('hwStatusCurrent')}</Chip>
             <Chip active={statusFilter === 'checking'} onClick={() => setStatusFilter('checking')}>{t('hwStatusChecking')}</Chip>
@@ -325,7 +325,7 @@ export default function HomeworkPage() {
             <div className="flex flex-wrap items-center gap-2">
               <label
                 htmlFor="hw-subject-select"
-                className="text-xs text-muted font-semibold uppercase tracking-wide mr-1"
+                className="filter-label"
               >
                 {t('hwSubject')}
               </label>

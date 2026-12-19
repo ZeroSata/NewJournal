@@ -1,3 +1,4 @@
+import LessonTimeline from '../components/LessonTimeline'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -133,29 +134,25 @@ export default function DashboardPage() {
   const statsBlock = (compact) => (
     <div className={`stats-grid mb-4${compact ? ' stats-grid--compact' : ''}`}>
       <StatCard
-        icon={<TrendingUp size={19} style={{ color: 'var(--accent)' }} />}
-        tone="accent"
+        icon={<TrendingUp size={18} />}
         value={perf.data ? `${perf.data.totalAllTime}` : '—'}
         label={`${t('dashGpa')} · ${t('dashGpaAll')}`}
         delta={perf.data ? `${t('dashGpaMonth')}: ${perf.data.totalMonth}` : ''}
       />
       <StatCard
-        icon={<CalendarCheck size={19} style={{ color: 'var(--success)' }} />}
-        tone="success"
+        icon={<CalendarCheck size={18} />}
         value={attStat.data ? `${attStat.data.statTotal}%` : '—'}
         label={`${t('dashAttendance')} · ${t('dashAttendanceTotal')}`}
         delta={attStat.data ? `${t('dashAttendanceMonth')}: ${attStat.data.statMonth}% · ${t('dashAttendanceWeek')}: ${attStat.data.statWeek}%` : ''}
       />
       <StatCard
-        icon={<Gem size={19} style={{ color: 'var(--warning)' }} />}
-        tone="warning"
+        icon={<Gem size={18} />}
         value={leaderPoints.data?.studentPosition ? `#${leaderPoints.data.studentPosition}` : '—'}
         label={t('dashTopgems')}
         delta={leaderPoints.data ? `${t('dashRank')} · ${t('dashTopgems')}: ${leaderPoints.data.totalCount ?? '—'}` : ''}
       />
       <StatCard
-        icon={<ClipboardCheck size={19} style={{ color: 'var(--info)' }} />}
-        tone="info"
+        icon={<ClipboardCheck size={18} />}
         value={hwCount(3)}
         label={t('dashHwCurrent')}
         delta={`${t('dashHwChecked')}: ${hwCount(1)} · ${t('dashHwOnCheck')}: ${hwCount(2)} · ${t('dashHwOverdue')}: ${hwCount(0)}`}
@@ -453,10 +450,6 @@ export default function DashboardPage() {
 function LessonsCard({ tomorrow, lessons, showTomorrow, allFinished, tomorrowQuery, nowMinutes, t, className = '' }) {
   const { locale } = useI18n()
 
-  const mins = (hhmm) => {
-    const [h, m] = String(hhmm || '00:00').split(':').map(Number)
-    return (h || 0) * 60 + (m || 0)
-  }
   const fmtDay = (iso) =>
     new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(new Date(iso + 'T12:00:00'))
 
@@ -466,40 +459,6 @@ function LessonsCard({ tomorrow, lessons, showTomorrow, allFinished, tomorrowQue
     ? active.data.slice().sort((a, b) => (a.lesson ?? 0) - (b.lesson ?? 0))
     : []
 
-  const rows = (withStatus) => (
-    <div className="flex flex-col gap-2">
-      {list.map((l, i) => {
-        const start = mins(l.started_at)
-        const end = mins(l.finished_at)
-        // статусы считаем только для сегодняшних пар — у завтрашних они бессмысленны
-        const isNow = withStatus && start <= nowMinutes && nowMinutes < end
-        const isOver = withStatus && !isNow && end <= nowMinutes
-        return (
-          <div
-            key={i}
-            className={`lesson-row ${isNow ? 'is-now' : ''}`}
-            style={isOver ? { opacity: 0.55 } : undefined}
-          >
-            <div className="lesson-row__num">{l.lesson}</div>
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold text-sm truncate">{l.subject_name}</div>
-              <div className="text-xs text-muted truncate">{l.room_name} · {l.teacher_name}</div>
-            </div>
-            <div className="lesson-row__time !min-w-0 text-right">
-              {l.started_at}
-              <br />
-              {l.finished_at}
-            </div>
-            {isNow ? (
-              <span className="tag tag--current">{t('dashNow')}</span>
-            ) : isOver ? (
-              <span className="tag">{t('dashFinished')}</span>
-            ) : null}
-          </div>
-        )
-      })}
-    </div>
-  )
 
   return (
     <Card
@@ -533,7 +492,7 @@ function LessonsCard({ tomorrow, lessons, showTomorrow, allFinished, tomorrowQue
       ) : list.length === 0 ? (
         <Empty text={showTomorrow ? t('dashNoLessonsTomorrow') : t('dashNoLessons')} icon={Clock} />
       ) : (
-        rows(!showTomorrow)
+        <LessonTimeline list={list} nowMinutes={showTomorrow ? null : nowMinutes} />
       )}
     </Card>
   )
@@ -547,7 +506,7 @@ function LeaderList({ list, t }) {
     <div className="flex flex-col gap-1.5">
       {rows.map((s) => (
         <div key={`${s.id}-${s.position}`} className="flex items-center gap-3 py-1">
-          <span className="font-extrabold w-6 text-center" style={{ color: s.position <= 3 ? 'var(--accent)' : 'var(--text-muted)' }}>
+          <span className="font-semibold w-6 text-center" style={{ color: s.position <= 3 ? 'var(--accent)' : 'var(--text-muted)' }}>
             {s.position}
           </span>
           <span className="text-sm font-medium truncate flex-1">{s.full_name}</span>

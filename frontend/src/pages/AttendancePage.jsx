@@ -119,29 +119,25 @@ export default function AttendancePage() {
       {/* Итоги */}
       <div className="stats-grid mb-4">
         <StatCard
-          icon={<CalendarCheck2 size={19} style={{ color: 'var(--info)' }} />}
-          tone="info"
+          icon={<CalendarCheck2 size={18} />}
           value={visits.isLoading ? '—' : totals.percent != null ? `${totals.percent}%` : '—'}
           label={t('dashAttendance')}
           delta={stat.data ? `${stat.data.statWeek}% ${t('dashAttendanceWeek')} · ${stat.data.statMonth}% ${t('dashAttendanceMonth')}` : ''}
         />
         <StatCard
-          icon={<CheckCircle2 size={19} style={{ color: 'var(--success)' }} />}
-          tone="success"
+          icon={<CheckCircle2 size={18} />}
           value={visits.isLoading ? '—' : totals.was}
           label={t('attWas')}
           delta={`${t('attTotal')}: ${visits.isLoading ? '—' : totals.total}`}
         />
         <StatCard
-          icon={<XCircle size={19} style={{ color: 'var(--danger)' }} />}
-          tone="danger"
+          icon={<XCircle size={18} />}
           value={visits.isLoading ? '—' : totals.absent}
           label={t('attAbsent')}
           delta={`${share(totals.absent)}% ${t('attOfLessons')}`}
         />
         <StatCard
-          icon={<AlarmClock size={19} style={{ color: 'var(--warning)' }} />}
-          tone="warning"
+          icon={<AlarmClock size={18} />}
           value={visits.isLoading ? '—' : totals.late}
           label={t('attLate')}
           delta={`${share(totals.late)}% ${t('attOfLessons')}`}

@@ -47,20 +47,20 @@ export default function PaymentPage() {
       <div className="grid-2 mb-4">
         {/* Ближайший платёж */}
         <Card title={t('payNext')} icon={<Wallet size={17} />}>
-          <div className="text-3xl font-extrabold mb-1">
+          <div className="text-3xl font-semibold tabular-nums mb-1">
             {money(payment.amount_next, locale)}
           </div>
           <div className="text-sm text-muted mb-3">{payment.purpose_of_payment || '—'}</div>
           <div className="flex flex-wrap gap-2">
-            <span className="chip !cursor-default">
+            <span className="metric">
               {t('payDate')}: <b className="ml-1">{payment.pay_date_start && payment.pay_date_start.startsWith('0000') ? '—' : fmtShort(payment.pay_date_start) || '—'}</b>
             </span>
             {hasDebt ? (
-              <span className="chip !cursor-default" style={{ color: 'var(--danger)' }}>
+              <span className="metric" style={{ color: 'var(--danger)' }}>
                 {t('payDebt')}: <b className="ml-1">{money(payment.amount_debt, locale)}</b>
               </span>
             ) : (
-              <span className="chip !cursor-default" style={{ color: 'var(--success)' }}>
+              <span className="metric" style={{ color: 'var(--success)' }}>
                 {t('payNoDebt')}
               </span>
             )}
@@ -100,7 +100,7 @@ export default function PaymentPage() {
           }
         >
           {showDetails ? (
-            <table className="marks-table">
+            <table className="marks-table document-table">
               <tbody>
                 <tr><td className="text-muted text-xs" style={{ width: '40%' }}>{t('payOrg')}</td><td className="text-xs">{payment.organization_name || d.full_name || '—'}</td></tr>
                 <tr><td className="text-muted text-xs">{t('payBank')}</td><td className="text-xs">{payment.bank_name || '—'}</td></tr>

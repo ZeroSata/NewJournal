@@ -91,8 +91,8 @@ export const translations = {
 
     // ДЗ и ЛР
     hwTitle: 'Домашние задания и лабораторные',
-    hwSubtitle: 'Объединённый список: видно, где ДЗ, а где лабораторная работа',
-    hwSectionsHint: 'Сверху — просрочки, затем то, что скоро сдавать, потом текущие, на проверке и уже проверенные; в самом низу — удалённые преподавателем',
+    hwSubtitle: 'Все работы в одном списке',
+    hwSectionsHint: 'Сначала просроченные и ближайшие по сроку, в конце — удалённые преподавателем',
     hwSectionOverdue: 'Просрочено',
     hwSectionDueSoon: 'Скоро сдавать',
     hwSectionCurrent: 'Текущие',
@@ -136,7 +136,7 @@ export const translations = {
     hwStatusDeleted: 'Удалённые',
     hwSubject: 'Предмет',
     hwSubjectAll: 'Все предметы',
-    hwSearch: 'Поиск по теме, предмету, преподавателю…',
+    hwSearch: 'Тема, предмет или преподаватель',
     hwLoadMore: 'Загрузить ещё',
     hwLoading: 'Загружаем…',
     hwShown: 'Показано',
@@ -232,7 +232,7 @@ export const translations = {
     // Материалы
     matTitle: 'Учебные материалы',
     matSubtitle: 'Поиск по всем предметам и типам материалов',
-    matSearch: 'Поиск по названию, описанию, предмету…',
+    matSearch: 'Название, описание или предмет',
     matTypeAll: 'Все типы',
     matSubjectAll: 'Все предметы',
     matNew: 'Новое',
@@ -688,8 +688,8 @@ export const translations = {
     schedClickDay: 'Click a day to open its schedule',
 
     hwTitle: 'Homework & lab works',
-    hwSubtitle: 'Merged list: you can always tell homework from lab work',
-    hwSectionsHint: 'Overdue first, then due soon, then current, under review and checked; deleted-by-teacher works come last',
+    hwSubtitle: 'All assignments in one list',
+    hwSectionsHint: 'Overdue and upcoming work first, assignments removed by the teacher last',
     hwSectionOverdue: 'Overdue',
     hwSectionDueSoon: 'Due soon',
     hwSectionCurrent: 'Current',
@@ -733,7 +733,7 @@ export const translations = {
     hwStatusDeleted: 'Deleted',
     hwSubject: 'Subject',
     hwSubjectAll: 'All subjects',
-    hwSearch: 'Search by title, subject, teacher…',
+    hwSearch: 'Title, subject or teacher',
     hwLoadMore: 'Load more',
     hwLoading: 'Loading…',
     hwShown: 'Shown',
@@ -827,7 +827,7 @@ export const translations = {
 
     matTitle: 'Learning materials',
     matSubtitle: 'Search across all subjects and material types',
-    matSearch: 'Search by title, description, subject…',
+    matSearch: 'Title, description or subject',
     matTypeAll: 'All types',
     matSubjectAll: 'All subjects',
     matNew: 'New',

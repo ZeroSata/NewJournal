@@ -51,9 +51,9 @@ export default function SignalsPage() {
       <div className="grid-2">
         {/* Форма нового обращения */}
         <Card title={t('sigNew')} icon={<Send size={17} />}>
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             <div>
-              <label className="text-sm text-muted mb-1 block">{t('sigProblem')}</label>
+              <label className="text-sm font-medium mb-2 block">{t('sigProblem')}</label>
               <select
                 className="field"
                 value={problemId}
@@ -68,7 +68,7 @@ export default function SignalsPage() {
             </div>
 
             <div>
-              <label className="text-sm text-muted mb-1 block">{t('sigTheme')}</label>
+              <label className="text-sm font-medium mb-2 block">{t('sigTheme')}</label>
               <input
                 className="field"
                 value={theme}
@@ -78,7 +78,7 @@ export default function SignalsPage() {
             </div>
 
             <div>
-              <label className="text-sm text-muted mb-1 block">{t('sigMessage')}</label>
+              <label className="text-sm font-medium mb-2 block">{t('sigMessage')}</label>
               <textarea
                 className="field"
                 rows={5}

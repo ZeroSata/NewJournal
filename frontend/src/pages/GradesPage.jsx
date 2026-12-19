@@ -177,7 +177,7 @@ export default function GradesPage() {
             <Card title={t('gradesByCategory')} icon={<ListChecks size={17} />} className="mb-4">
               <div className="flex flex-wrap gap-2">
                 {Object.entries(perf.data.progress).map(([k, v]) => (
-                  <span key={k} className={`chip !cursor-default ${k === 'total' ? 'is-active' : ''}`}>
+                  <span key={k} className={`metric ${k === 'total' ? 'is-active' : ''}`}>
                     {t(`marks.${k}`)}: <b className="ml-1">{v}</b>
                   </span>
                 ))}
@@ -359,14 +359,14 @@ export default function GradesPage() {
           <Empty text={t('noData')} icon={CalendarCheck} />
         ) : (
           <div className="flex flex-wrap gap-2">
-            <span className="chip !cursor-default" style={{ color: 'var(--success)' }}>
+            <span className="metric" style={{ color: 'var(--success)' }}>
               {t('gradesPresent')}: <b className="ml-1">{attendance.present}</b>
             </span>
-            <span className="chip !cursor-default" style={{ color: 'var(--danger)' }}>
+            <span className="metric" style={{ color: 'var(--danger)' }}>
               {t('gradesAbsent')}: <b className="ml-1">{attendance.absent}</b>
             </span>
             {attendance.late > 0 && (
-              <span className="chip !cursor-default" style={{ color: 'var(--warning)' }}>
+              <span className="metric" style={{ color: 'var(--warning)' }}>
                 {t('gradesLate')}: <b className="ml-1">{attendance.late}</b>
               </span>
             )}

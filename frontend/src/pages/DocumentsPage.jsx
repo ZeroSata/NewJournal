@@ -117,12 +117,12 @@ export default function DocumentsPage() {
           {groups.map((g) => (
             <Card key={g.id} title={g.name} icon={<FileText size={17} />}>
               <div className="overflow-x-auto">
-                <table className="marks-table">
+                <table className="marks-table document-table">
                   <tbody>
                     {g.fields.map((f) => (
                       <tr key={f.id}>
                         <td className="text-sm" style={{ width: '45%' }}>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span>{f.name}</span>
                             {f.type === 'file' && <Tag kind="lab">{t('docFile')}</Tag>}
                           </div>

@@ -41,22 +41,19 @@ export default function AchievementsPage() {
         {list.length ? ` · ${activeCount}/${list.length}` : ''}
       </p>
 
-      <div className="stats-grid mb-4">
+      <div className="stats-grid stats-grid--three mb-4">
         <StatCard
-          icon={<Gem size={19} style={{ color: 'var(--warning)' }} />}
-          tone="warning"
+          icon={<Gem size={18} />}
           value={gaming.gems ?? '—'}
           label={t('achTopgems')}
         />
         <StatCard
-          icon={<Coins size={19} style={{ color: 'var(--accent)' }} />}
-          tone="accent"
+          icon={<Coins size={18} />}
           value={gaming.coins ?? '—'}
           label={t('achTopcoins')}
         />
         <StatCard
-          icon={<Trophy size={19} style={{ color: 'var(--success)' }} />}
-          tone="success"
+          icon={<Trophy size={18} />}
           value={activeCount || '—'}
           label={t('achTitle')}
         />
@@ -70,7 +67,7 @@ export default function AchievementsPage() {
         <Card><Empty text={t('noData')} icon={Trophy} /></Card>
       ) : (
         <div
-          className="grid gap-3"
+          className="grid gap-4"
           style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))' }}
         >
           {list.map((a) => (

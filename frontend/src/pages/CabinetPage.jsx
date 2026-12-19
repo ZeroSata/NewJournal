@@ -63,7 +63,7 @@ export default function CabinetPage() {
             </div>
           )}
           <div className="flex-1 min-w-[200px]">
-            <div className="font-bold text-lg">{user.full_name}</div>
+            <div className="font-semibold text-lg break-words">{user.full_name}</div>
             <div className="text-sm text-muted">
               {t('setGroup')}: <b>{user.group_name}</b> · {t('setStream')}: <b>{user.stream_name}</b>
             </div>

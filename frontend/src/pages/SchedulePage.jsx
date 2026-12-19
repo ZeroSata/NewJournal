@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, CalendarDays, MapPin, User, Download, Paperclip } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CalendarDays, Download, Paperclip } from 'lucide-react'
 import { apiScheduleByDate, apiScheduleByRange, apiScheduleMonth, apiStudentExams } from '../api/endpoints'
 import { useI18n } from '../i18n/I18nContext'
 import { useAuth } from '../auth/AuthContext'
@@ -8,6 +8,7 @@ import { useDeadlines } from '../hooks/useDeadlines'
 import { qk } from '../api/queryKeys'
 import { Card, Spinner, ErrorBox, Empty, Chip } from '../components/ui'
 import { startOfWeek, startOfMonth, endOfMonth, addDays, toISO, todayISO } from '../utils/format'
+import LessonTimeline from '../components/LessonTimeline'
 import { exportScheduleICS } from '../utils/export'
 
 export default function SchedulePage() {
@@ -113,15 +114,17 @@ export default function SchedulePage() {
       </div>
 
       {/* Навигация по периоду + произвольная дата + экспорт */}
-      <div className="card !py-3 mb-4">
+      <div className="card schedule-tools mb-4">
         <div className="flex flex-wrap items-center gap-2">
-          <button className="icon-btn" onClick={() => shift(-1)} title={t('schedPrev')} aria-label={t('schedPrev')}>
-            <ChevronLeft size={18} />
-          </button>
-          <div className="font-semibold text-sm min-w-0 flex-1 text-center capitalize sm:flex-none sm:min-w-[220px]">{periodLabel}</div>
-          <button className="icon-btn" onClick={() => shift(1)} title={t('schedNext')} aria-label={t('schedNext')}>
-            <ChevronRight size={18} />
-          </button>
+          <div className="schedule-period">
+            <button className="icon-btn" onClick={() => shift(-1)} title={t('schedPrev')} aria-label={t('schedPrev')}>
+              <ChevronLeft size={18} />
+            </button>
+            <div className="font-semibold text-sm min-w-0 flex-1 text-center text-balance sm:flex-none sm:min-w-[220px]">{periodLabel}</div>
+            <button className="icon-btn" onClick={() => shift(1)} title={t('schedNext')} aria-label={t('schedNext')}>
+              <ChevronRight size={18} />
+            </button>
+          </div>
           <button className="btn btn--ghost !py-2 text-sm" onClick={() => setDate(today)}>
             {t('today')}
           </button>
@@ -168,30 +171,6 @@ function daysOfWeek(fromISO) {
   return arr
 }
 
-function LessonItem({ l, t }) {
-  return (
-    <div className="lesson-row">
-      <div className="lesson-row__num">{l.lesson}</div>
-      <div className="min-w-0 flex-1">
-        <div className="font-semibold text-sm truncate">{l.subject_name}</div>
-        <div className="text-xs text-muted flex items-center gap-2 truncate">
-          <span className="inline-flex items-center gap-1">
-            <MapPin size={12} />{l.room_name}
-          </span>
-          <span className="inline-flex items-center gap-1 min-w-0">
-            <User size={12} />{l.teacher_name}
-          </span>
-        </div>
-      </div>
-      <div className="lesson-row__time !min-w-0 text-right">
-        {l.started_at}
-        <br />
-        {l.finished_at}
-      </div>
-    </div>
-  )
-}
-
 function DayView({ date, lessons, today, locale, t }) {
   const d = new Date(date + 'T12:00:00')
   const wd = new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(d)
@@ -204,9 +183,7 @@ function DayView({ date, lessons, today, locale, t }) {
       {lessons.length === 0 ? (
         <Empty text={t('schedNoLessons')} icon={CalendarDays} />
       ) : (
-        <div className="flex flex-col gap-2">
-          {lessons.map((l, i) => <LessonItem key={i} l={l} t={t} />)}
-        </div>
+        <LessonTimeline list={lessons} />
       )}
     </Card>
   )
@@ -214,7 +191,7 @@ function DayView({ date, lessons, today, locale, t }) {
 
 function WeekView({ days, byDate, today, locale, t, openDay }) {
   return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}>
+    <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}>
       {days.map((date) => {
         const list = byDate[date] || []
         const isToday = date === today
@@ -223,14 +200,22 @@ function WeekView({ days, byDate, today, locale, t, openDay }) {
         return (
           <div
             key={date}
-            className="card cursor-pointer transition-transform hover:-translate-y-0.5"
-            style={isToday ? { borderColor: 'var(--accent)', boxShadow: '0 0 0 3px var(--accent-soft)' } : undefined}
+            className="card schedule-day cursor-pointer"
+            role="button"
+            tabIndex={0}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                openDay(date)
+              }
+            }}
+            style={isToday ? { borderColor: 'var(--accent)' } : undefined}
             onClick={() => openDay(date)}
             title={t('schedClickDay')}
           >
             <div className="flex items-center justify-between mb-3">
               <div>
-                <div className="font-bold text-sm capitalize">{wd}</div>
+                <div className="font-semibold text-sm capitalize">{wd}</div>
                 <div className="text-xs text-muted">{dm}</div>
               </div>
               {isToday ? (
@@ -242,12 +227,12 @@ function WeekView({ days, byDate, today, locale, t, openDay }) {
             {list.length === 0 ? (
               <Empty text={t('schedNoLessons')} icon={CalendarDays} />
             ) : (
-              <div className="flex flex-col gap-2">
+              <div className="lesson-list">
                 {list.map((l, i) => (
                   <div key={i} className="lesson-row !py-2">
                     <div className="lesson-row__time !min-w-[92px]">{l.started_at}–{l.finished_at}</div>
                     <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-sm truncate">{l.subject_name}</div>
+                      <div className="font-semibold text-sm break-words">{l.subject_name}</div>
                       <div className="text-xs text-muted truncate">{l.room_name} · {l.teacher_name}</div>
                     </div>
                   </div>
@@ -276,9 +261,9 @@ function MonthView({ monthDate, byDate, today, locale, t, openDay, deadlineByDat
 
   return (
     <Card>
-      <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
+      <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
         {weekdays.map((w, i) => (
-          <div key={i} className="text-center text-xs font-bold text-muted uppercase py-1">{w}</div>
+          <div key={i} className="text-center text-xs font-semibold text-muted py-1">{w}</div>
         ))}
         {cells.map((iso) => {
           const cd = new Date(iso + 'T12:00:00')
@@ -296,14 +281,13 @@ function MonthView({ monthDate, byDate, today, locale, t, openDay, deadlineByDat
                 background: isToday ? 'var(--accent-soft)' : inMonth ? 'var(--surface)' : 'transparent',
                 opacity: inMonth ? 1 : 0.45,
                 cursor: 'pointer',
-                boxShadow: isToday ? '0 0 0 2px var(--accent-soft)' : undefined,
               }}
               title={[
                 ...list.slice(0, 3).map((l) => `${l.started_at} ${l.subject_name}`),
                 ...dl.slice(0, 4).map((e) => `${t('calDeadlines')}: ${e.title}`),
               ].join('\n')}
             >
-              <div className="text-xs font-bold" style={{ color: isToday ? 'var(--accent)' : 'inherit' }}>
+              <div className="text-xs font-semibold" style={{ color: isToday ? 'var(--accent)' : 'inherit' }}>
                 {cd.getDate()}
               </div>
               {list.length > 0 && (
@@ -329,7 +313,7 @@ function MonthView({ monthDate, byDate, today, locale, t, openDay, deadlineByDat
                         background: e.type === 'exam' ? 'var(--info-soft)' : 'var(--warning-soft)',
                         color: e.type === 'exam' ? 'var(--info)' : 'var(--warning)',
                         fontSize: 9,
-                        fontWeight: 700,
+                        fontWeight: 600,
                         maxWidth: '100%',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
